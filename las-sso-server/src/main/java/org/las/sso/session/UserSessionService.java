@@ -257,6 +257,11 @@ public class UserSessionService {
             logoutAll(userId, "CURRENT_SESSION_REVOKED");
             return RevocationResult.CURRENT;
         }
+        if (sid == null) {
+            return RevocationResult.NOT_FOUND;
+        }
+        lockUserForRevocation(userId);
+        OffsetDateTime now = now();
         int updated =
                 jdbcClient
                         .sql(
@@ -265,13 +270,15 @@ public class UserSessionService {
                    SET status = 'REVOKED', revoked_at = :now, revoke_reason = 'USER_REVOKED'
                  WHERE user_id = :userId AND sid = :sid AND status = 'ACTIVE'
                 """)
-                        .param("now", now())
+                        .param("now", now)
                         .param("userId", userId)
                         .param("sid", sid)
                         .update();
-        if (updated != 0) {
-            OffsetDateTime now = now();
-            backChannelLogout.enqueueForSession(userId, sid, "USER_REVOKED", now);
+        boolean activeOpSession = updated != 0;
+        boolean participationRevoked =
+                backChannelLogout.revokeForSession(
+                        userId, sid, "USER_REVOKED", now, activeOpSession);
+        if (activeOpSession || participationRevoked) {
             jdbcClient
                     .sql(
                             """
@@ -280,16 +287,21 @@ public class UserSessionService {
                      WHERE a.id = security.authorization_id
                        AND a.principal_name = :principalName
                        AND security.sid = :sid
+                       AND (:activeOpSession OR security.c2_rp_sid IS NOT NULL)
                     """)
                     .param("principalName", userId.toString())
                     .param("sid", sid)
+                    .param("activeOpSession", activeOpSession)
                     .update();
         }
-        return updated == 0 ? RevocationResult.NOT_FOUND : RevocationResult.OTHER;
+        return activeOpSession || participationRevoked
+                ? RevocationResult.OTHER
+                : RevocationResult.NOT_FOUND;
     }
 
     @Transactional
     public void logoutAll(UUID userId, String reason) {
+        lockUserForRevocation(userId);
         OffsetDateTime now = now();
         jdbcClient
                 .sql(
@@ -322,6 +334,14 @@ public class UserSessionService {
                 .param("reason", reason)
                 .param("now", now)
                 .update();
+    }
+
+    private void lockUserForRevocation(UUID userId) {
+        jdbcClient
+                .sql("SELECT id FROM users WHERE id = :userId FOR UPDATE")
+                .param("userId", userId)
+                .query(UUID.class)
+                .optional();
     }
 
     public String currentSid(HttpServletRequest request) {

@@ -45,6 +45,25 @@ public class AccountAuthorizationService {
             throw new IllegalArgumentException("clientId must be between 1 and 100 characters");
         }
 
+        // Serialize the explicit user/client logout even if its last OAuth grant is gone.
+        if (jdbcClient
+                .sql("SELECT id FROM users WHERE id = :id FOR UPDATE")
+                .param("id", userId)
+                .query(UUID.class)
+                .optional()
+                .isEmpty()) {
+            return new RevocationResult(0, 0);
+        }
+        jdbcClient
+                .sql(
+                        """
+                SELECT m.registered_client_id FROM registered_client_metadata m
+                  JOIN oauth2_registered_client c ON c.id = m.registered_client_id
+                 WHERE c.client_id = :client FOR UPDATE OF m
+                """)
+                .param("client", clientId)
+                .query(String.class)
+                .optional();
         List<String> authorizationIds =
                 jdbcClient
                         .sql(
@@ -60,14 +79,14 @@ public class AccountAuthorizationService {
                         .param("clientId", clientId)
                         .query(String.class)
                         .list();
-        if (authorizationIds.isEmpty()) {
-            return new RevocationResult(0, 0);
-        }
 
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         int logoutRequests =
                 backChannelLogout.enqueueForClient(
                         userId, clientId, "USER_AUTHORIZATION_REVOKED", now);
+        if (authorizationIds.isEmpty() && logoutRequests == 0) {
+            return new RevocationResult(0, 0);
+        }
 
         jdbcClient
                 .sql(

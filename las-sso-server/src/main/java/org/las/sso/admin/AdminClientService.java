@@ -292,6 +292,14 @@ public class AdminClientService {
         List<String> newScopes = validatedScopes(request.scopes());
         List<String> newAudiences = validatedAudiences(request.resourceAudiences());
         String newBackchannelUri = validatedBackchannelUri(request.backchannelLogoutUri());
+        if (newBackchannelUri == null
+                && jdbcClient
+                        .sql("SELECT EXISTS(SELECT 1 FROM c2_recipients WHERE recipient = :client)")
+                        .param("client", clientId)
+                        .query(Boolean.class)
+                        .single()) {
+            throw new AdminClientException("INVALID_REDIRECT_URI");
+        }
         String newClientType = validatedClientType(request.clientType());
         boolean newPartner = "REVIEWED_PARTNER".equals(newClientType);
 
@@ -415,6 +423,15 @@ public class AdminClientService {
                     .param("configVersion", configVersion)
                     .param("registeredClientId", current.getId())
                     .update();
+            jdbcClient
+                    .sql(
+                            """
+                    UPDATE c2_participations SET client_config_version = :version
+                     WHERE recipient = :client AND revoked_at IS NULL
+                    """)
+                    .param("version", configVersion)
+                    .param("client", current.getClientId())
+                    .update();
         }
         insertAudit(actorUserId, actorSid, clientId, "ADMIN_CLIENT_UPDATE", reason, requestId, now);
         return new PatchResult(revoke, revoked, configVersion);
@@ -499,6 +516,8 @@ public class AdminClientService {
 
     private int revokeClientAuthorizations(
             String registeredClientId, String clientId, String reason, OffsetDateTime now) {
+        // The metadata row is already locked. A C2 login can outlive every OAuth grant.
+        backChannelLogout.revokeParticipationsForClient(clientId, reason, now);
         List<UUID> principals =
                 jdbcClient
                         .sql(

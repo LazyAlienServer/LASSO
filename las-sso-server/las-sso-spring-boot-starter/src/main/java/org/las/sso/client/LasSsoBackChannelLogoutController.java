@@ -33,6 +33,7 @@ public final class LasSsoBackChannelLogoutController {
     private final LasSsoLogoutReplayStore replayStore;
     private final Clock clock;
     private final String issuer;
+    private final LasSsoIndependentSession independent;
 
     LasSsoBackChannelLogoutController(
             @Qualifier("lasSsoLogoutTokenDecoder") JwtDecoder jwtDecoder,
@@ -49,12 +50,24 @@ public final class LasSsoBackChannelLogoutController {
             LasSsoLogoutReplayStore replayStore,
             String issuer,
             Clock clock) {
+        this(jwtDecoder, clientId, sessions, replayStore, issuer, clock, null);
+    }
+
+    LasSsoBackChannelLogoutController(
+            JwtDecoder jwtDecoder,
+            String clientId,
+            LasSsoBackChannelSessionStore sessions,
+            LasSsoLogoutReplayStore replayStore,
+            String issuer,
+            Clock clock,
+            LasSsoIndependentSession independent) {
         this.jwtDecoder = jwtDecoder;
         this.clientId = clientId;
         this.sessions = sessions;
         this.replayStore = replayStore;
         this.issuer = issuer;
         this.clock = clock;
+        this.independent = independent;
     }
 
     LasSsoBackChannelLogoutController(
@@ -87,15 +100,28 @@ public final class LasSsoBackChannelLogoutController {
             return unavailable();
         }
         try {
+            String tokenIssuer = jwt.getClaimAsString("iss");
+            String digest = DefaultLasSsoLogoutReplayStore.sha256Base64Url(logoutToken);
+            Instant replayUntil = jwt.getExpiresAt().plus(CLOCK_SKEW);
             var result =
-                    replayStore.process(
-                            jwt.getIssuer().toString(),
-                            jwt.getId(),
-                            DefaultLasSsoLogoutReplayStore.sha256Base64Url(logoutToken),
-                            jwt.getExpiresAt().plus(CLOCK_SKEW),
-                            () ->
-                                    sessions.invalidate(
-                                            jwt.getClaimAsString("sid"), jwt.getSubject()));
+                    independent == null
+                            ? replayStore.process(
+                                    tokenIssuer,
+                                    jwt.getId(),
+                                    digest,
+                                    replayUntil,
+                                    () ->
+                                            sessions.invalidate(
+                                                    jwt.getClaimAsString("sid"), jwt.getSubject()))
+                            : independent.receiveBackChannel(
+                                    new LasSsoIndependentSession.BackChannelLogout(
+                                            tokenIssuer,
+                                            clientId,
+                                            jwt.getClaimAsString("sid"),
+                                            jwt.getSubject(),
+                                            jwt.getId(),
+                                            digest,
+                                            replayUntil));
             return switch (java.util.Objects.requireNonNull(result, "Replay result")) {
                 case SUCCESS ->
                         ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
@@ -128,6 +154,11 @@ public final class LasSsoBackChannelLogoutController {
                 || !jwt.getAudience().contains(clientId)
                 || jwt.hasClaim("nonce")) {
             throw new IllegalArgumentException("Invalid logout token envelope");
+        }
+        if (independent != null
+                && (jwt.getAudience().size() != 1
+                        || (jwt.hasClaim("azp") && !clientId.equals(jwt.getClaim("azp"))))) {
+            throw new IllegalArgumentException("Invalid independent logout audience");
         }
         Object rawEvents = jwt.getClaim("events");
         if (!(rawEvents instanceof Map<?, ?> events)

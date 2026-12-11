@@ -2,6 +2,9 @@ package org.las.sso.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -26,6 +29,8 @@ import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
@@ -38,9 +43,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.las.sso.consumer.ApplicationOwnedSecurityConfiguration;
@@ -1026,6 +1034,172 @@ class LasSsoOidcCallbackIntegrationTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "P7D, ABSENT, 302",
+        "P30D, ABSENT, 503",
+        "P7D, SHORT, 503",
+        "P7D, STRING, 503",
+        "P30D, SUFFICIENT, 302",
+        "P90D, SUFFICIENT, 302"
+    })
+    void independentLoginRequiresTheSignedRetentionToCoverItsOriginalDeadline(
+            Duration absolute, String pledge, int status) throws Exception {
+        try (var op = new OidcEndpoint()) {
+            op.securityEpoch = "verified-epoch";
+            long sufficient = Instant.now().plus(absolute).plusSeconds(3600).getEpochSecond();
+            op.participationRetainUntil =
+                    switch (pledge) {
+                        case "ABSENT" -> null;
+                        case "SHORT" -> Instant.now().plus(Duration.ofDays(1)).getEpochSecond();
+                        case "STRING" -> Long.toString(sufficient);
+                        case "SUFFICIENT" -> sufficient;
+                        default -> throw new AssertionError(pledge);
+                    };
+            var admitted = new AtomicReference<LasSsoIndependentSession.Login>();
+            runner(op)
+                    .withPropertyValues(
+                            "las.sso.client.session-mode=independent",
+                            "las.sso.client.session-absolute-lifetime=" + absolute)
+                    .withBean(
+                            LasSsoIndependentSession.TransactionAdapter.class,
+                            () -> new TestIndependentAuthority(admitted))
+                    .run(
+                            context -> {
+                                var login = login(context, op, "retained-sid");
+                                assertThat(login.response().getStatus()).isEqualTo(status);
+                                if (status == 302) {
+                                    assertThat(admitted.get().identity().sid())
+                                            .isEqualTo("retained-sid");
+                                    assertThat(
+                                                    perform(
+                                                                    context,
+                                                                    request(
+                                                                            context,
+                                                                            login.session(),
+                                                                            "GET",
+                                                                            "/api/private"))
+                                                            .getStatus())
+                                            .isEqualTo(200);
+                                } else {
+                                    assertThat(admitted.get()).isNull();
+                                }
+                            });
+        }
+    }
+
+    @Test
+    void authorityOwnedIdleRecoversCommittedRenewalAfterAnUncertainResponse() throws Exception {
+        try (var op = new OidcEndpoint()) {
+            op.securityEpoch = "verified-epoch";
+            var authority = mock(LasSsoIndependentSession.AuthenticatedActivityAdapter.class);
+            when(authority.establish(any(), any()))
+                    .thenAnswer(call -> call.<BooleanSupplier>getArgument(1).getAsBoolean());
+            var clock = mock(Clock.class);
+            Instant issued = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+            when(clock.instant()).thenReturn(issued);
+            runner(op)
+                    .withPropertyValues(
+                            "las.sso.client.session-mode=independent",
+                            "las.sso.client.session-idle-lifetime=PT5S")
+                    .withBean(LasSsoIndependentSession.TransactionAdapter.class, () -> authority)
+                    .withBean(Clock.class, () -> clock)
+                    .withUserConfiguration(IndependentClockConfiguration.class)
+                    .run(
+                            context -> {
+                                var browser = login(context, op, "owned-idle-sid");
+                                assertThat(browser.response().getStatus()).isEqualTo(302);
+
+                                when(clock.instant()).thenReturn(issued.plusSeconds(4));
+                                Instant committed = issued.plusSeconds(9);
+                                when(authority.admitAuthenticated(any(), any(), any()))
+                                        .thenThrow(
+                                                new IllegalStateException(
+                                                        "commit response unavailable"))
+                                        .thenReturn(committed);
+                                assertThat(
+                                                perform(
+                                                                context,
+                                                                request(
+                                                                        context,
+                                                                        browser.session(),
+                                                                        "GET",
+                                                                        "/api/private"))
+                                                        .getStatus())
+                                        .isEqualTo(503);
+                                assertThat(browser.session().isInvalid()).isFalse();
+
+                                when(clock.instant()).thenReturn(issued.plusSeconds(6));
+                                var later =
+                                        request(context, browser.session(), "GET", "/api/private");
+                                assertThat(perform(context, later).getStatus()).isEqualTo(200);
+                                assertThat(LasSsoIndependentSession.current(later).idleExpiresAt())
+                                        .isEqualTo(committed);
+                                assertThat(
+                                                LasSsoIndependentSession.current(later)
+                                                        .absoluteExpiresAt())
+                                        .isEqualTo(issued.plus(Duration.ofDays(1)));
+
+                                when(clock.instant()).thenReturn(committed);
+                                assertThat(
+                                                perform(
+                                                                context,
+                                                                request(
+                                                                        context,
+                                                                        browser.session(),
+                                                                        "GET",
+                                                                        "/api/private"))
+                                                        .getStatus())
+                                        .isEqualTo(401);
+                                assertThat(browser.session().isInvalid()).isFalse();
+                            });
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class IndependentClockConfiguration {
+        @Bean
+        LasSsoIndependentSession independentSession(
+                LasSsoClientProperties properties,
+                ClientRegistrationRepository registrations,
+                LasSsoIndependentSession.TransactionAdapter authority,
+                Clock clock) {
+            return new LasSsoIndependentSession(properties, registrations, authority, clock);
+        }
+    }
+
+    private record TestIndependentAuthority(
+            AtomicReference<LasSsoIndependentSession.Login> admitted)
+            implements LasSsoIndependentSession.TransactionAdapter {
+        @Override
+        public boolean establish(LasSsoIndependentSession.Login login, BooleanSupplier stillValid) {
+            return "verified-epoch".equals(login.identity().epoch())
+                    && stillValid.getAsBoolean()
+                    && admitted.compareAndSet(null, login);
+        }
+
+        @Override
+        public boolean permits(LasSsoIndependentSession.Login login) {
+            return admitted.get() == login;
+        }
+
+        @Override
+        public boolean whileActive(LasSsoIndependentSession.Login login, BooleanSupplier work) {
+            return permits(login) && work.getAsBoolean();
+        }
+
+        @Override
+        public void end(LasSsoIndependentSession.Login login) {
+            admitted.compareAndSet(login, null);
+        }
+
+        @Override
+        public LasSsoLogoutReplayStore.Result receiveBackChannel(
+                LasSsoIndependentSession.BackChannelLogout logout) {
+            throw new AssertionError("Unexpected logout delivery");
+        }
+    }
+
     @Test
     void invalidSignatureNeverRegistersOrSavesAuthorization() throws Exception {
         rejectToken(OidcEndpoint.InvalidToken.SIGNATURE);
@@ -1337,7 +1511,7 @@ class LasSsoOidcCallbackIntegrationTest {
         }
     }
 
-    private static WebApplicationContextRunner runner(OidcEndpoint op) {
+    static WebApplicationContextRunner runner(OidcEndpoint op) {
         var registration =
                 ClientRegistration.withRegistrationId("las-sso")
                         .clientId("callback-client")
@@ -1433,7 +1607,7 @@ class LasSsoOidcCallbackIntegrationTest {
                         request(context, login.session(), "GET", "/api/private"));
     }
 
-    private static MockHttpServletRequest request(
+    static MockHttpServletRequest request(
             WebApplicationContext context, MockHttpSession session, String method, String path) {
         var request =
                 new MockHttpServletRequest(context.getServletContext(), method, path) {
@@ -1456,7 +1630,7 @@ class LasSsoOidcCallbackIntegrationTest {
         return request;
     }
 
-    private static MockHttpServletResponse backChannel(WebApplicationContext context, String token)
+    static MockHttpServletResponse backChannel(WebApplicationContext context, String token)
             throws Exception {
         var request = request(context, null, "POST", "/internal/oidc/backchannel-logout");
         request.setContentType("application/x-www-form-urlencoded");
@@ -1464,7 +1638,7 @@ class LasSsoOidcCallbackIntegrationTest {
         return perform(context, request);
     }
 
-    private static MockHttpServletResponse perform(
+    static MockHttpServletResponse perform(
             WebApplicationContext context, MockHttpServletRequest request) throws Exception {
         var response = new MockHttpServletResponse();
         // Avoid mocking the controller or decoder. Servlet dispatch/binding itself is outside this
@@ -1500,7 +1674,7 @@ class LasSsoOidcCallbackIntegrationTest {
         return response;
     }
 
-    private static Map<String, String> form(String form) {
+    static Map<String, String> form(String form) {
         return Arrays.stream(form.split("&"))
                 .map(value -> value.split("=", 2))
                 .collect(
@@ -1570,7 +1744,7 @@ class LasSsoOidcCallbackIntegrationTest {
         }
     }
 
-    private static final class OidcEndpoint implements AutoCloseable {
+    static final class OidcEndpoint implements AutoCloseable {
         final HttpServer server;
         final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
         final RSAKey key = new RSAKeyGenerator(2048).keyID("callback-test-key").generate();
@@ -1580,6 +1754,8 @@ class LasSsoOidcCallbackIntegrationTest {
         final AtomicInteger jwksRequests = new AtomicInteger();
         final List<Throwable> failures = new CopyOnWriteArrayList<>();
         InvalidToken invalid;
+        volatile Object securityEpoch;
+        volatile Object participationRetainUntil;
         RefreshFailure refreshFailure;
         volatile Runnable beforeTokenResponse = () -> {};
 
@@ -1710,6 +1886,10 @@ class LasSsoOidcCallbackIntegrationTest {
                                                 invalid == InvalidToken.MISSING_SID
                                                         ? null
                                                         : code.sid())
+                                        .claim("las_security_epoch", securityEpoch)
+                                        .claim(
+                                                "las_participation_retain_until",
+                                                participationRetainUntil)
                                         .claim("auth_time", now.getEpochSecond())
                                         .build(),
                                 "JWT");

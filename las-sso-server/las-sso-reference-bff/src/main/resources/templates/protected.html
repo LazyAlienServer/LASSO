@@ -16,6 +16,10 @@
       <strong th:text="${username}">LAS User</strong>
       <code th:text="${subject}">subject</code>
     </section>
+    <div class="actions" th:if="${resourceEnabled}">
+      <form th:action="@{/api/auth/resource/authorize}" method="post"><button type="submit">授权访问 UserInfo</button></form>
+      <a th:href="@{/api/resource/userinfo}">读取 UserInfo</a>
+    </div>
     <div class="actions"><a class="primary" href="/">返回首页</a></div>
   </main>
 </body>

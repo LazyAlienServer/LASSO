@@ -10,6 +10,7 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.web.authentication.logout.LogoutHandler;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 
 public final class LasSsoCurrentApplicationLogoutHandler implements LogoutHandler {
 
@@ -21,15 +22,27 @@ public final class LasSsoCurrentApplicationLogoutHandler implements LogoutHandle
     private final LasSsoClientProperties properties;
     private final LasSsoRevocationTaskSink revocations;
 
+    private final LasSsoIndependentSession independent;
+
     public LasSsoCurrentApplicationLogoutHandler(
             ClientRegistrationRepository registrations,
             OAuth2AuthorizedClientRepository authorizedClients,
             LasSsoClientProperties properties,
             LasSsoRevocationTaskSink revocations) {
+        this(registrations, authorizedClients, properties, revocations, null);
+    }
+
+    LasSsoCurrentApplicationLogoutHandler(
+            ClientRegistrationRepository registrations,
+            OAuth2AuthorizedClientRepository authorizedClients,
+            LasSsoClientProperties properties,
+            LasSsoRevocationTaskSink revocations,
+            LasSsoIndependentSession independent) {
         this.registrations = registrations;
         this.authorizedClients = authorizedClients;
         this.properties = properties;
         this.revocations = revocations;
+        this.independent = independent;
     }
 
     /**
@@ -50,6 +63,11 @@ public final class LasSsoCurrentApplicationLogoutHandler implements LogoutHandle
             Authentication authentication) {
         request.setAttribute(
                 LasSsoRevocationSubmission.REQUEST_ATTRIBUTE, LasSsoRevocationSubmission.NO_TOKEN);
+        if (properties.independentSessions()
+                || LasSsoIndependentSession.browserLogin(request.getSession(false)) != null) {
+            endIndependent(request, response, authentication);
+            return;
+        }
         if (authentication == null) {
             return;
         }
@@ -85,13 +103,31 @@ public final class LasSsoCurrentApplicationLogoutHandler implements LogoutHandle
                 }
             }
         }
+        submitKnownTokens(request, properties.registrationId(), authorizedClient);
+    }
 
-        // Use only the snapshot from this session, after local authentication has ended.
+    void endIndependent(
+            HttpServletRequest request, HttpServletResponse response, Authentication auth) {
+        if (independent != null) independent.end(request.getSession(false));
+        new SecurityContextLogoutHandler().logout(request, response, auth);
+    }
+
+    void submitKnownTokens(HttpServletRequest request, OAuth2AuthorizedClient authorizedClient) {
+        submitKnownTokens(
+                request,
+                authorizedClient.getClientRegistration().getRegistrationId(),
+                authorizedClient);
+    }
+
+    private void submitKnownTokens(
+            HttpServletRequest request,
+            String registrationId,
+            OAuth2AuthorizedClient authorizedClient) {
         if (authorizedClient == null) {
             return;
         }
         try {
-            var registration = registrations.findByRegistrationId(properties.registrationId());
+            var registration = registrations.findByRegistrationId(registrationId);
             if (registration == null)
                 throw new IllegalStateException("Revocation registration unavailable");
             if (authorizedClient.getRefreshToken() != null) {

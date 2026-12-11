@@ -8,6 +8,8 @@ import java.time.Instant;
 import org.springframework.security.oauth2.client.web.AuthorizationRequestRepository;
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizationRequestRepository;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
+import org.springframework.security.web.util.UrlUtils;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * Single-session atomic consumption of the standard Spring request, with local transaction expiry.
@@ -19,9 +21,15 @@ final class LasSsoAuthorizationRequestRepository
     private final HttpSessionOAuth2AuthorizationRequestRepository delegate =
             new HttpSessionOAuth2AuthorizationRequestRepository();
     private final Clock clock;
+    private final LasSsoIndependentSession independent;
 
     LasSsoAuthorizationRequestRepository(Clock clock) {
+        this(clock, null);
+    }
+
+    LasSsoAuthorizationRequestRepository(Clock clock, LasSsoIndependentSession independent) {
         this.clock = clock;
+        this.independent = independent;
     }
 
     @Override
@@ -50,6 +58,7 @@ final class LasSsoAuthorizationRequestRepository
     public OAuth2AuthorizationRequest removeAuthorizationRequest(
             HttpServletRequest request, HttpServletResponse response) {
         request.removeAttribute(LasSsoReturnTo.CONSUMED_ATTRIBUTE);
+        request.removeAttribute(LasSsoIndependentSession.ATTEMPT);
         var session = request.getSession(false);
         if (session == null) return null;
         synchronized (session) {
@@ -57,6 +66,18 @@ final class LasSsoAuthorizationRequestRepository
             if (states == null || states.length != 1) return null;
             var authorization = delegate.removeAuthorizationRequest(request, response);
             if (!valid(request, authorization)) return null;
+            Object attempt = authorization.getAttribute(LasSsoIndependentSession.ATTEMPT);
+            if (attempt instanceof LasSsoIndependentSession.Attempt binding) {
+                String callback =
+                        UriComponentsBuilder.fromUriString(UrlUtils.buildFullRequestUrl(request))
+                                .replaceQuery(null)
+                                .build()
+                                .toUriString();
+                if (!authorization.getRedirectUri().equals(callback)
+                        || independent == null
+                        || !independent.acceptsAttempt(binding, session)) return null;
+                request.setAttribute(LasSsoIndependentSession.ATTEMPT, binding);
+            }
             // The provider still performs code/state/nonce/signature validation after removal.
             Object target = authorization.getAttribute(LasSsoReturnTo.AUTH_ATTRIBUTE);
             if (target instanceof String value)

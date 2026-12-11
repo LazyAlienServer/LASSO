@@ -7,15 +7,20 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 import org.las.sso.identity.LasUserPrincipal;
 import org.las.sso.identity.UuidV7Generator;
+import org.las.sso.logout.C2LogoutHintEvidence;
 import org.las.sso.security.RecentAuthenticationService;
 import org.las.sso.security.TransientSecurityKeyHasher;
 import org.las.sso.session.UserSessionService;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationException;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -34,6 +39,8 @@ public final class SecurityAwareAuthorizationService implements OAuth2Authorizat
     private final RefreshTokenFamilyService tokenFamilies;
     private final org.springframework.transaction.support.TransactionOperations transactions;
     private final TransientSecurityKeyHasher keyHasher;
+    private final C2ParticipationService participations;
+    private final C2LogoutHintEvidence c2Hints;
 
     public SecurityAwareAuthorizationService(
             OAuth2AuthorizationService delegate,
@@ -43,7 +50,9 @@ public final class SecurityAwareAuthorizationService implements OAuth2Authorizat
             UuidV7Generator uuidGenerator,
             RefreshTokenFamilyService tokenFamilies,
             org.springframework.transaction.support.TransactionOperations transactions,
-            TransientSecurityKeyHasher keyHasher) {
+            TransientSecurityKeyHasher keyHasher,
+            C2ParticipationService participations,
+            C2LogoutHintEvidence c2Hints) {
         this.delegate = delegate;
         this.jdbcClient = jdbcClient;
         this.sessions = sessions;
@@ -52,13 +61,23 @@ public final class SecurityAwareAuthorizationService implements OAuth2Authorizat
         this.tokenFamilies = tokenFamilies;
         this.transactions = transactions;
         this.keyHasher = keyHasher;
+        this.participations = participations;
+        this.c2Hints = c2Hints;
     }
 
     @Override
     public void save(OAuth2Authorization authorization) {
-        OAuth2Authorization withEvidence = capturePasswordEvidence(authorization);
+        OAuth2Authorization withPassword = capturePasswordEvidence(authorization);
         transactions.executeWithoutResult(
                 status -> {
+                    OAuth2Authorization withEvidence;
+                    try {
+                        withEvidence =
+                                participations.enroll(withPassword, this::currentSid, delegate);
+                    } catch (OAuth2AuthenticationException rejected) {
+                        throw new OAuth2AuthorizationCodeRequestAuthenticationException(
+                                new OAuth2Error(OAuth2ErrorCodes.ACCESS_DENIED), rejected, null);
+                    }
                     String clientStatus =
                             jdbcClient
                                     .sql(
@@ -85,11 +104,22 @@ public final class SecurityAwareAuthorizationService implements OAuth2Authorizat
                     // Preserve the currently stored hint before refresh replaces it, including
                     // pre-V15 authorizations.
                     OAuth2Authorization previous = delegate.findById(withEvidence.getId());
-                    if (previous != null) persistIdTokenHint(previous);
+                    if (previous != null
+                            && previous.getAttribute(C2ParticipationService.SID_ATTRIBUTE)
+                                    == null) {
+                        persistIdTokenHint(previous);
+                    }
                     delegate.save(withEvidence);
                     persistSecurityMetadata(withEvidence);
                     tokenFamilies.recordCurrent(withEvidence);
-                    persistIdTokenHint(withEvidence);
+                    if (withEvidence.getAttribute(C2ParticipationService.SID_ATTRIBUTE) == null) {
+                        persistIdTokenHint(withEvidence);
+                    } else if (previous == null
+                            || !java.util.Objects.equals(
+                                    previous.getToken(OidcIdToken.class),
+                                    withEvidence.getToken(OidcIdToken.class))) {
+                        c2Hints.record(withEvidence);
+                    }
                 });
     }
 
@@ -215,16 +245,17 @@ public final class SecurityAwareAuthorizationService implements OAuth2Authorizat
                         """
                 INSERT INTO oauth2_authorization_security
                     (authorization_id, credentials_version, security_epoch,
-                     client_config_version, sid, token_family_id,
+                     client_config_version, sid, c2_rp_sid, token_family_id,
                      family_created_at, family_absolute_expires_at)
                 VALUES (:authorizationId, :credentialsVersion, :securityEpoch,
-                        :clientConfigVersion, :sid, :tokenFamilyId,
+                        :clientConfigVersion, :sid, :c2RpSid, :tokenFamilyId,
                         :familyCreatedAt, :familyAbsoluteExpiresAt)
                 ON CONFLICT (authorization_id) DO UPDATE SET
                     credentials_version = EXCLUDED.credentials_version,
                     security_epoch = EXCLUDED.security_epoch,
                     client_config_version = EXCLUDED.client_config_version,
                     sid = COALESCE(oauth2_authorization_security.sid, EXCLUDED.sid),
+                    c2_rp_sid = COALESCE(oauth2_authorization_security.c2_rp_sid, EXCLUDED.c2_rp_sid),
                     token_family_id = COALESCE(oauth2_authorization_security.token_family_id,
                                                EXCLUDED.token_family_id),
                     family_created_at = COALESCE(oauth2_authorization_security.family_created_at,
@@ -238,6 +269,9 @@ public final class SecurityAwareAuthorizationService implements OAuth2Authorizat
                 .param("securityEpoch", securityEpoch)
                 .param("clientConfigVersion", clientConfigVersion)
                 .param("sid", sid)
+                .param(
+                        "c2RpSid",
+                        (String) authorization.getAttribute(C2ParticipationService.SID_ATTRIBUTE))
                 .param("tokenFamilyId", hasRefreshToken ? uuidGenerator.generate() : null)
                 .param("familyCreatedAt", familyCreatedAt)
                 .param(

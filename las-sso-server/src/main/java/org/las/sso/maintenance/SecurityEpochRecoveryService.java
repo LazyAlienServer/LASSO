@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
 import org.las.sso.identity.UuidV7Generator;
+import org.las.sso.logout.C2Ledger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -87,6 +88,25 @@ public class SecurityEpochRecoveryService {
         jdbc.sql("DELETE FROM recovery_sessions").update();
         jdbc.sql("DELETE FROM registration_idempotency").update();
         jdbc.sql("DELETE FROM operation_idempotency").update();
+        // Maintenance runs with all senders drained. Do not re-sign restored C2 jobs in the new
+        // epoch.
+        jdbc.sql(
+                        """
+                UPDATE outbox_events SET dead_lettered_at = :now, claim_token = NULL, claimed_at = NULL
+                 WHERE processed_at IS NULL AND dead_lettered_at IS NULL
+                   AND event_type = 'BACKCHANNEL_LOGOUT_REQUESTED' AND payload_json ->> 'c2Epoch' IS NOT NULL
+                """)
+                .param("now", now)
+                .update();
+        jdbc.sql(
+                        """
+                UPDATE c2_participations SET revoked_at = :now
+                 WHERE security_epoch = :oldEpoch AND revoked_at IS NULL
+                """)
+                .param("now", now)
+                .param("oldEpoch", oldEpoch)
+                .update();
+        C2Ledger.reset(jdbc, oldEpoch, newEpoch);
         jdbc.sql(
                         """
                 UPDATE outbox_events

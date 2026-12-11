@@ -12,9 +12,11 @@ java -jar examples/reference-bff/las-sso-reference-bff-{{VERSION}}.jar --spring.
 
 ## durable-revocation profile
 
-选定才用https,durable-revocation。模板config/reference-bff/durable-revocation.properties.example供应独立PG、32byte AES/base64及key ID。样例迁移reference V1/V2，不操作SSO身份DB。AES私密生成/保存，例如OpenSSL随机32bytes编码base64，不用signing/TLS替代。
+选定才启用 `https,durable-revocation`。包内 `config/reference-bff/durable-revocation.properties.example` 提供独立 PostgreSQL、以 Base64 表示的 32 字节 AES 密钥及 key ID。样例迁移自身 V1–V4，不操作 SSO 身份库。私下生成和保存 AES 密钥，不复用签名或 TLS 密钥。
 
 已提交的加密作业可跨 worker 重启、租约和重试恢复；八次失败后成为死信。完成回执默认保留 30 天，每小时清理一批、最多 100 项；pending/dead/leased 不自动删除。提交前的不确定性由消费方负责；接受作业不等于远端完成或持久登录。
+
+同时启用 `durable-revocation` 与 `las.sso.client.session-mode=independent` 时，样例演示事务式登录接纳、BCL 和撤销生效。样例**不提供**轮询、快照或恢复消费端；范围缺失、被封锁或未核验均不可信。接纳登录前须提供正式对账的范围与效果，不能依据样例还原库自身的 epoch 或游标解封。样例使用 SDK 的内存活动规则，不演示权威存储续期。可选 `c2-resource` 依赖该权威层及[接入指南](integration.md)中的独立凭据托管配置。
 
 ## 离线检查与恢复
 

@@ -10,7 +10,7 @@
   <main class="reference-card" aria-labelledby="page-title">
     <p class="kicker">LAS SSO / REFERENCE BFF</p>
     <h1 id="page-title">业务系统接入验证</h1>
-    <p class="summary">这个页面只验证服务端 OIDC 会话。浏览器不会接收到 OAuth Token。</p>
+    <p class="summary">这个页面验证服务端 OIDC 会话；浏览器不会接触资源访问令牌或刷新令牌。</p>
 
     <section class="session-box" th:if="${authenticated}">
       <span>已通过 LAS SSO 登录</span>
@@ -26,7 +26,6 @@
       <form th:action="@{/api/auth/logout}" method="post"><button type="submit">退出当前应用</button></form>
       <form th:action="@{/api/auth/logout/global}" method="post"><button type="submit">退出全部应用</button></form>
     </div>
-    <p class="endpoint-note">AT 到期前由 BFF 自动续期；浏览器不会接触 AT 或 RT。</p>
     <p class="endpoint-note">会话快照：<code>GET /api/auth/session</code></p>
   </main>
 </body>

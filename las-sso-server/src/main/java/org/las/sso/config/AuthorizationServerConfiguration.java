@@ -8,6 +8,7 @@ import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
@@ -20,6 +21,10 @@ import org.las.sso.api.ApiProblems;
 import org.las.sso.identity.JdbcLasUserDetailsService;
 import org.las.sso.identity.LasUserPrincipal;
 import org.las.sso.identity.UuidV7Generator;
+import org.las.sso.logout.C2LogoutHintEvidence;
+import org.las.sso.logout.RpInitiatedLogout;
+import org.las.sso.oidc.C2AuthorizationCodeAuthenticationProvider;
+import org.las.sso.oidc.C2ParticipationService;
 import org.las.sso.oidc.OidcPasswordAuthenticationFilter;
 import org.las.sso.oidc.OidcReauthenticationService;
 import org.las.sso.oidc.RefreshTokenFamilyAuthenticationProvider;
@@ -57,6 +62,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.jackson.SecurityJacksonModules;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.core.http.converter.OAuth2ErrorHttpMessageConverter;
@@ -69,12 +75,12 @@ import org.springframework.security.oauth2.server.authorization.JdbcOAuth2Author
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeAuthenticationProvider;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationProvider;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationValidator;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2RefreshTokenAuthenticationProvider;
 import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
-import org.springframework.security.oauth2.server.authorization.oidc.web.authentication.OidcLogoutAuthenticationSuccessHandler;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
@@ -114,10 +120,12 @@ public class AuthorizationServerConfiguration {
             AccountSessionValidationFilter accountSessionValidationFilter,
             PasswordChangeRequiredFilter passwordChangeRequiredFilter,
             RefreshTokenFamilyService tokenFamilies,
+            OAuth2AuthorizationService authorizations,
+            C2ParticipationService participations,
             ClientAuthenticationFailureHandler clientAuthenticationFailureHandler,
             ClientAuthenticationRateLimitConverter clientAuthenticationRateLimitConverter,
             PlatformTransactionManager transactionManager,
-            SsoGlobalLogoutHandler globalLogoutHandler,
+            RpInitiatedLogout rpLogout,
             org.las.sso.observability.SsoMetrics metrics)
             throws Exception {
         OAuth2AuthorizationServerConfigurer authorizationServerConfigurer =
@@ -170,33 +178,47 @@ public class AuthorizationServerConfiguration {
                                                 tokenEndpoint ->
                                                         tokenEndpoint.authenticationProviders(
                                                                 providers -> {
-                                                                    boolean refreshProviderWrapped =
-                                                                            false;
+                                                                    var transactions =
+                                                                            new TransactionTemplate(
+                                                                                    transactionManager);
+                                                                    boolean codeWrapped = false;
+                                                                    boolean refreshWrapped = false;
                                                                     for (int index = 0;
                                                                             index
                                                                                     < providers
                                                                                             .size();
                                                                             index++) {
-                                                                        if (providers.get(index)
+                                                                        var provider =
+                                                                                providers.get(
+                                                                                        index);
+                                                                        if (provider
                                                                                 instanceof
-                                                                                OAuth2RefreshTokenAuthenticationProvider
-                                                                                        provider) {
+                                                                                OAuth2AuthorizationCodeAuthenticationProvider) {
+                                                                            providers.set(
+                                                                                    index,
+                                                                                    new C2AuthorizationCodeAuthenticationProvider(
+                                                                                            provider,
+                                                                                            authorizations,
+                                                                                            participations,
+                                                                                            transactions));
+                                                                            codeWrapped = true;
+                                                                        } else if (provider
+                                                                                instanceof
+                                                                                OAuth2RefreshTokenAuthenticationProvider) {
                                                                             providers.set(
                                                                                     index,
                                                                                     new RefreshTokenFamilyAuthenticationProvider(
                                                                                             provider,
                                                                                             tokenFamilies,
-                                                                                            new TransactionTemplate(
-                                                                                                    transactionManager),
+                                                                                            transactions,
                                                                                             metrics));
-                                                                            refreshProviderWrapped =
-                                                                                    true;
-                                                                            break;
+                                                                            refreshWrapped = true;
                                                                         }
                                                                     }
-                                                                    if (!refreshProviderWrapped) {
+                                                                    if (!codeWrapped
+                                                                            || !refreshWrapped) {
                                                                         throw new IllegalStateException(
-                                                                                "Spring Authorization Server refresh provider was not found");
+                                                                                "Spring Authorization Server code and refresh providers are required");
                                                                     }
                                                                 }))
                                         .oidc(
@@ -223,25 +245,27 @@ public class AuthorizationServerConfiguration {
                                                                                                         "backchannel_logout_session_supported",
                                                                                                         true);
                                                                                     }));
-                                                    var defaultLogoutHandler =
-                                                            new OidcLogoutAuthenticationSuccessHandler();
                                                     oidc.logoutEndpoint(
                                                             logout ->
-                                                                    logout.logoutResponseHandler(
-                                                                            (request,
-                                                                                    response,
-                                                                                    authentication) -> {
-                                                                                globalLogoutHandler
-                                                                                        .logout(
-                                                                                                request,
-                                                                                                response,
-                                                                                                authentication);
-                                                                                defaultLogoutHandler
-                                                                                        .onAuthenticationSuccess(
-                                                                                                request,
-                                                                                                response,
-                                                                                                authentication);
-                                                                            }));
+                                                                    logout.logoutRequestConverters(
+                                                                                    converters -> {
+                                                                                        converters
+                                                                                                .clear();
+                                                                                        converters
+                                                                                                .add(
+                                                                                                        rpLogout);
+                                                                                    })
+                                                                            .authenticationProviders(
+                                                                                    providers -> {
+                                                                                        providers
+                                                                                                .clear();
+                                                                                        providers
+                                                                                                .add(
+                                                                                                        rpLogout
+                                                                                                                .provider());
+                                                                                    })
+                                                                            .logoutResponseHandler(
+                                                                                    rpLogout));
                                                 }))
                 .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
                 // OIDC UserInfo is a server-side Bearer request, not an SSO browser-cookie login.
@@ -519,7 +543,9 @@ public class AuthorizationServerConfiguration {
             UuidV7Generator uuidGenerator,
             RefreshTokenFamilyService tokenFamilies,
             PlatformTransactionManager transactionManager,
-            org.las.sso.security.TransientSecurityKeyHasher keyHasher) {
+            org.las.sso.security.TransientSecurityKeyHasher keyHasher,
+            C2ParticipationService participations,
+            C2LogoutHintEvidence c2Hints) {
         var polymorphicTypes =
                 BasicPolymorphicTypeValidator.builder()
                         .allowIfSubType(LasUserPrincipal.class)
@@ -552,7 +578,9 @@ public class AuthorizationServerConfiguration {
                 uuidGenerator,
                 tokenFamilies,
                 new TransactionTemplate(transactionManager),
-                keyHasher);
+                keyHasher,
+                participations,
+                c2Hints);
     }
 
     @Bean
@@ -634,6 +662,47 @@ public class AuthorizationServerConfiguration {
                 context.getClaims().audience(audiences);
             }
             if (context.getAuthorization() != null) {
+                String rpSid =
+                        context.getAuthorization()
+                                .getAttribute(C2ParticipationService.SID_ATTRIBUTE);
+                if (rpSid != null) {
+                    String epoch =
+                            context.getAuthorization()
+                                    .getAttribute(C2ParticipationService.EPOCH_ATTRIBUTE);
+                    context.getClaims()
+                            .claim("sid", rpSid)
+                            .claim(C2ParticipationService.EPOCH_CLAIM, epoch);
+                    if (OidcParameterNames.ID_TOKEN.equals(context.getTokenType().getValue())
+                            && AuthorizationGrantType.AUTHORIZATION_CODE.equals(
+                                    context.getAuthorizationGrantType())) {
+                        // The code provider holds the participation lock through token issuance.
+                        long retainUntil =
+                                jdbcClient
+                                        .sql(
+                                                """
+                                SELECT retain_until FROM c2_participations
+                                 WHERE security_epoch = :epoch AND recipient = :recipient
+                                   AND rp_sid = :sid
+                                """)
+                                        .param("epoch", epoch)
+                                        .param(
+                                                "recipient",
+                                                context.getRegisteredClient().getClientId())
+                                        .param("sid", rpSid)
+                                        .query(
+                                                (rs, row) ->
+                                                        rs.getObject(1, OffsetDateTime.class)
+                                                                .toEpochSecond())
+                                        .single();
+                        context.getClaims()
+                                .claim(C2ParticipationService.RETAIN_UNTIL_CLAIM, retainUntil);
+                    }
+                    if (OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) {
+                        context.getClaims()
+                                .claim("client_id", context.getRegisteredClient().getClientId());
+                    }
+                    return;
+                }
                 jdbcClient
                         .sql(
                                 """

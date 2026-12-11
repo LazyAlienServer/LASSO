@@ -16,6 +16,7 @@
 | 管理用户与OIDC客户端 | [管理员](administrators.md) |
 | 调用已实现端点 | [API](api.md)、[OpenAPI](../../api/openapi.json) |
 | 接入后端/BFF | [接入](integration.md) |
+| 登记并对账 C2 正式撤销流 | [C2 撤销](c2-revocation.md) |
 | 运行参考BFF及可选撤销队列 | [参考样例](reference-bff.md) |
 
 精确制品以选定版本的README和manifest为准。部署/运维命令在解压包根执行，开发命令在源码目录执行；示例路径按实际目标调整。

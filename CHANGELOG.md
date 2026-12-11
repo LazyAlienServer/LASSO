@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-c2.3 — local integration
+
+- Align the OP and starter at `0.1.0-c2.3`. This is a new integration coordinate, not a replacement for frozen C2 artifacts or a hosted release.
+- Add opt-in C2 participation, signed logout hints, exact Back-Channel Logout and a recipient-scoped formal reconciliation stream. Keep legacy clients and previously issued codes on their original path.
+- Append Flyway V17–V20. V20 sets new participation coverage per recipient (14 days by default, configurable to 90); configuration changes do not rewrite previous commitments.
+- Add independent starter sessions and optional RP-owned idle admission. New long logins require sufficient signed OP coverage; legacy defaults, absolute expiry and recent-password boundaries remain intact. The reference BFF gains independent authority and optional resource custody, not a production stream consumer.
+
 ## 0.1.0-rc.2
 
 - Update server, starter and reference BFF to `0.1.0-rc.2`. This remains a prerelease; RC1 acceptance and image findings are historical evidence, not acceptance of this build. Target deployment and complete LASLOG browser acceptance remain separate.

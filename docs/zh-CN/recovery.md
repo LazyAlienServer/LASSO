@@ -70,6 +70,10 @@ SELECT count(*) FROM oidc_password_challenges;
 
 预期 epoch 已改变，后五项计数为 0。永久事实和审计保留；pending outbox 可保留，旧投递占用已清除。无交互终端、取消或 expected 不符必须失败。主机 JAR 使用包内 rotate-security-epoch-after-restore.ps1、production/server-only 配置及精确 JarPath/ExpectedSha256。
 
+C2 恢复事务使旧代次仍有效的参与失效，退役旧代次尚未送达的 C2 退出作业。新代次采用新序号空间，不继承旧投递或 ACK 凭据。随还原库保留的账号事实**不能证明备份后没有变更**。独立核验当前 epoch、签名密钥、备份新鲜度和删除终态证据，并对账后，方可开放入口与 RP。两份旧库互相一致不是放行依据；重新登录也不复活旧 sid。
+
+OP 启动后按[正式流恢复流程](c2-revocation.md)，在 RP 封锁下安装经过校验的新代次快照与连续后缀。验证旧代次的 PAGE、快照或 ACK 被拒绝，原长会话不能使用旧 Cookie 认证。不得从还原的游标推断新的终态证据。
+
 ## 验证、协调与切换
 
 1. 安装新签名密钥对和 kid。消费方停用旧 kid，结束旧本地会话/密码证据/缓存，在新 generation 下对账并拒绝旧在途回复；不排序不透明 epoch。

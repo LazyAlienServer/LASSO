@@ -2,9 +2,12 @@ package org.las.sso.client;
 
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.proc.DefaultJOSEObjectTypeVerifier;
+import java.time.Clock;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.ServletListenerRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -28,6 +31,20 @@ import org.springframework.security.web.authentication.SimpleUrlAuthenticationSu
 public class LasSsoClientAutoConfiguration {
 
     @Bean
+    @ConditionalOnMissingBean(LasSsoIndependentSession.class)
+    @ConditionalOnProperty(
+            prefix = "las.sso.client",
+            name = "session-mode",
+            havingValue = "independent")
+    LasSsoIndependentSession lasSsoIndependentSession(
+            LasSsoClientProperties properties,
+            ClientRegistrationRepository registrations,
+            LasSsoIndependentSession.TransactionAdapter authority) {
+        return new LasSsoIndependentSession(
+                properties, registrations, authority, Clock.systemUTC());
+    }
+
+    @Bean
     @ConditionalOnMissingBean
     LasSsoSessionController lasSsoSessionController(LasSsoClientProperties properties) {
         return new LasSsoSessionController(properties);
@@ -36,8 +53,10 @@ public class LasSsoClientAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     LasSsoGlobalLogoutController lasSsoGlobalLogoutController(
-            ClientRegistrationRepository registrations, LasSsoClientProperties properties) {
-        return new LasSsoGlobalLogoutController(registrations, properties);
+            ClientRegistrationRepository registrations,
+            LasSsoClientProperties properties,
+            LasSsoCurrentApplicationLogoutHandler localLogout) {
+        return new LasSsoGlobalLogoutController(registrations, properties, localLogout);
     }
 
     @Bean
@@ -48,6 +67,11 @@ public class LasSsoClientAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(LasSsoBackChannelSessionStore.class)
+    @ConditionalOnProperty(
+            prefix = "las.sso.client",
+            name = "session-mode",
+            havingValue = "legacy",
+            matchIfMissing = true)
     LasSsoBackChannelSessionStore lasSsoBackChannelSessionRegistry(
             LasSsoClientProperties properties) {
         return new LasSsoBackChannelSessionRegistry(properties.sessionAbsoluteLifetime());
@@ -55,6 +79,11 @@ public class LasSsoClientAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(LasSsoLogoutReplayStore.class)
+    @ConditionalOnProperty(
+            prefix = "las.sso.client",
+            name = "session-mode",
+            havingValue = "legacy",
+            matchIfMissing = true)
     LasSsoLogoutReplayStore lasSsoLogoutReplayStore() {
         return new DefaultLasSsoLogoutReplayStore();
     }
@@ -71,17 +100,25 @@ public class LasSsoClientAutoConfiguration {
             ClientRegistrationRepository registrations,
             LasSsoAuthorizedClientRepository authorizedClients,
             LasSsoClientProperties properties,
-            LasSsoRevocationTaskSink revocations) {
+            LasSsoRevocationTaskSink revocations,
+            ObjectProvider<LasSsoIndependentSession> independent) {
         return new LasSsoCurrentApplicationLogoutHandler(
-                registrations, authorizedClients, properties, revocations);
+                registrations,
+                authorizedClients,
+                properties,
+                revocations,
+                independent.getIfAvailable());
     }
 
     @Bean
     @ConditionalOnMissingBean(name = "lasSsoSessionLifecycleListener")
     ServletListenerRegistrationBean<LasSsoSessionLifecycleListener> lasSsoSessionLifecycleListener(
-            LasSsoBackChannelSessionStore sessions, LasSsoClientProperties properties) {
+            ObjectProvider<LasSsoBackChannelSessionStore> sessions,
+            LasSsoClientProperties properties,
+            ObjectProvider<LasSsoIndependentSession> independent) {
         return new ServletListenerRegistrationBean<>(
-                new LasSsoSessionLifecycleListener(sessions, properties));
+                new LasSsoSessionLifecycleListener(
+                        sessions.getIfAvailable(), properties, independent.getIfAvailable()));
     }
 
     @Bean
@@ -97,11 +134,19 @@ public class LasSsoClientAutoConfiguration {
             LasSsoAuthorizedClientRepository authorizedClients,
             LasSsoClientProperties properties,
             LasSsoAuthorizedClientRefresher refresher,
-            LasSsoBackChannelSessionStore sessions,
+            ObjectProvider<LasSsoBackChannelSessionStore> sessions,
             LasSsoCurrentApplicationLogoutHandler logout,
-            LasSsoClientErrorHandler errors) {
+            LasSsoClientErrorHandler errors,
+            ObjectProvider<LasSsoIndependentSession> independent) {
         return new LasSsoSecurityConfigurer(
-                registrations, authorizedClients, properties, refresher, sessions, logout, errors);
+                registrations,
+                authorizedClients,
+                properties,
+                refresher,
+                sessions.getIfAvailable(),
+                logout,
+                errors,
+                independent.getIfAvailable());
     }
 
     @Bean
@@ -110,8 +155,9 @@ public class LasSsoClientAutoConfiguration {
             @Qualifier("lasSsoLogoutTokenDecoder") JwtDecoder jwtDecoder,
             ClientRegistrationRepository registrations,
             LasSsoClientProperties properties,
-            LasSsoBackChannelSessionStore sessions,
-            LasSsoLogoutReplayStore replayStore) {
+            ObjectProvider<LasSsoBackChannelSessionStore> sessions,
+            ObjectProvider<LasSsoLogoutReplayStore> replayStore,
+            ObjectProvider<LasSsoIndependentSession> independent) {
         var registration = registrations.findByRegistrationId(properties.registrationId());
         if (registration == null) {
             throw new IllegalStateException("LAS SSO client registration is missing");
@@ -123,10 +169,11 @@ public class LasSsoClientAutoConfiguration {
         return new LasSsoBackChannelLogoutController(
                 jwtDecoder,
                 registration.getClientId(),
-                sessions,
-                replayStore,
+                sessions.getIfAvailable(),
+                replayStore.getIfAvailable(),
                 issuer,
-                java.time.Clock.systemUTC());
+                Clock.systemUTC(),
+                independent.getIfAvailable());
     }
 
     @Bean

@@ -35,12 +35,21 @@ public final class LasSsoGlobalLogoutController {
 
     private final ClientRegistrationRepository registrations;
     private final LasSsoClientProperties properties;
+    private final LasSsoCurrentApplicationLogoutHandler localLogout;
     private final SecureRandom secureRandom = new SecureRandom();
 
     LasSsoGlobalLogoutController(
             ClientRegistrationRepository registrations, LasSsoClientProperties properties) {
+        this(registrations, properties, null);
+    }
+
+    LasSsoGlobalLogoutController(
+            ClientRegistrationRepository registrations,
+            LasSsoClientProperties properties,
+            LasSsoCurrentApplicationLogoutHandler localLogout) {
         this.registrations = registrations;
         this.properties = properties;
+        this.localLogout = localLogout;
     }
 
     @PostMapping("/api/auth/logout/global")
@@ -83,7 +92,11 @@ public final class LasSsoGlobalLogoutController {
                         .build()
                         .toUri();
 
-        new SecurityContextLogoutHandler().logout(request, response, authentication);
+        if (properties.independentSessions() && localLogout != null) {
+            localLogout.endIndependent(request, response, authentication);
+        } else {
+            new SecurityContextLogoutHandler().logout(request, response, authentication);
+        }
         HttpSession pendingLogout = request.getSession(true);
         pendingLogout.setAttribute(LOGOUT_STATE, state);
         pendingLogout.setAttribute(

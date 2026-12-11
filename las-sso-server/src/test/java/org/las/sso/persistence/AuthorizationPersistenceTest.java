@@ -65,6 +65,9 @@ import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.OAuth2RefreshToken;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.OidcScopes;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
@@ -98,6 +101,8 @@ class AuthorizationPersistenceTest {
     @Autowired RegisteredClientRepository registeredClients;
 
     @Autowired OAuth2AuthorizationService authorizations;
+
+    @Autowired JwtEncoder jwtEncoder;
 
     @Autowired JdbcClient jdbcClient;
 
@@ -2815,25 +2820,7 @@ class AuthorizationPersistenceTest {
                 (String)
                         session.getAttribute(
                                 org.las.sso.session.UserSessionService.SID_SESSION_ATTRIBUTE);
-        Instant issuedAt = Instant.now().minusSeconds(10);
-        var idToken =
-                new OidcIdToken(
-                        "id-token-" + UUID.randomUUID(),
-                        issuedAt,
-                        issuedAt.plus(Duration.ofMinutes(10)),
-                        Map.of(
-                                "iss",
-                                "http://127.0.0.1:9000",
-                                "sub",
-                                account.userId().toString(),
-                                "aud",
-                                List.of(clientId),
-                                "sid",
-                                sessionSid,
-                                "iat",
-                                issuedAt,
-                                "exp",
-                                issuedAt.plus(Duration.ofMinutes(10))));
+        var idToken = signedLogoutHint(account.userId(), clientId, sessionSid);
         String authorizationId = UUID.randomUUID().toString();
         OAuth2Authorization authorization =
                 OAuth2Authorization.withRegisteredClient(client)
@@ -2849,7 +2836,7 @@ class AuthorizationPersistenceTest {
                                                 OAuth2Authorization.Token.CLAIMS_METADATA_NAME,
                                                 idToken.getClaims()))
                         .build();
-        authorizations.save(authorization);
+        saveWithBrowser(authorization, session);
         OAuth2Authorization storedLogoutAuthorization =
                 authorizations.findByToken(
                         idToken.getTokenValue(),
@@ -2876,6 +2863,7 @@ class AuthorizationPersistenceTest {
                 .contains("https://client.example/logged-out");
         mockMvc.perform(
                         get("/connect/logout")
+                                .session(session)
                                 .queryParam("id_token_hint", idToken.getTokenValue())
                                 .queryParam(
                                         "post_logout_redirect_uri",
@@ -2924,24 +2912,20 @@ class AuthorizationPersistenceTest {
                         .build();
         registeredClients.save(client);
         OAuth2Authorization original = authorizations.findById(fixture.authorizationId());
-        Instant issuedAt = Instant.now().minusSeconds(10);
-        var hint =
-                new OidcIdToken(
-                        "initial-id-token-" + UUID.randomUUID(),
-                        issuedAt,
-                        issuedAt.plusSeconds(300),
-                        Map.of(
-                                "iss",
-                                "http://127.0.0.1:9000",
-                                "sub",
-                                fixture.userId().toString(),
-                                "aud",
-                                List.of(fixture.clientId()),
-                                "iat",
-                                issuedAt,
-                                "exp",
-                                issuedAt.plusSeconds(300)));
-        authorizations.save(
+        var session = new MockHttpSession();
+        mockMvc.perform(
+                        post("/login")
+                                .session(session)
+                                .with(csrf())
+                                .param("username", "LogoutAfterRefresh")
+                                .param("password", "refresh fixture unique passphrase"))
+                .andExpect(status().is3xxRedirection());
+        String sid =
+                (String)
+                        session.getAttribute(
+                                org.las.sso.session.UserSessionService.SID_SESSION_ATTRIBUTE);
+        var hint = signedLogoutHint(fixture.userId(), fixture.clientId(), sid);
+        saveWithBrowser(
                 OAuth2Authorization.from(original)
                         .authorizedScopes(java.util.Set.of(OidcScopes.OPENID, OidcScopes.PROFILE))
                         .token(
@@ -2950,7 +2934,8 @@ class AuthorizationPersistenceTest {
                                         metadata.put(
                                                 OAuth2Authorization.Token.CLAIMS_METADATA_NAME,
                                                 hint.getClaims()))
-                        .build());
+                        .build(),
+                session);
         // Existing current ID Tokens must be captured before the first post-upgrade refresh
         // replaces them.
         jdbcClient
@@ -2996,6 +2981,7 @@ class AuthorizationPersistenceTest {
                 .isNotNull();
         mockMvc.perform(
                         get("/connect/logout")
+                                .session(session)
                                 .queryParam("id_token_hint", hint.getTokenValue())
                                 .queryParam(
                                         "post_logout_redirect_uri",
@@ -3004,6 +2990,7 @@ class AuthorizationPersistenceTest {
         assertThat(authorizations.findById(fixture.authorizationId())).isNotNull();
         mockMvc.perform(
                         get("/connect/logout")
+                                .session(session)
                                 .queryParam("id_token_hint", hint.getTokenValue())
                                 .queryParam(
                                         "post_logout_redirect_uri",
@@ -3033,6 +3020,33 @@ class AuthorizationPersistenceTest {
                                         "post_logout_redirect_uri",
                                         "https://client.example/logged-out"))
                 .andExpect(status().isBadRequest());
+    }
+
+    private OidcIdToken signedLogoutHint(UUID userId, String clientId, String sid) {
+        Instant issuedAt = Instant.now().minusSeconds(10);
+        var claims =
+                JwtClaimsSet.builder()
+                        .issuer("http://127.0.0.1:9000")
+                        .subject(userId.toString())
+                        .audience(List.of(clientId))
+                        .issuedAt(issuedAt)
+                        .expiresAt(issuedAt.plusSeconds(300))
+                        .claim("sid", sid)
+                        .build();
+        var jwt = jwtEncoder.encode(JwtEncoderParameters.from(claims));
+        return new OidcIdToken(
+                jwt.getTokenValue(), jwt.getIssuedAt(), jwt.getExpiresAt(), jwt.getClaims());
+    }
+
+    private void saveWithBrowser(OAuth2Authorization authorization, MockHttpSession session) {
+        var request = new MockHttpServletRequest();
+        request.setSession(session);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            authorizations.save(authorization);
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
     }
 
     @Test

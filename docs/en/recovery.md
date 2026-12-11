@@ -70,6 +70,10 @@ SELECT count(*) FROM oidc_password_challenges;
 
 Expected different epoch and five zeros; permanent facts/audit remain, pending outbox may remain with stale claims cleared. No-console/cancel/expected mismatch must fail. Host-JAR alternative uses the packaged rotate-security-epoch-after-restore.ps1 with production/server-only settings and exact JarPath/ExpectedSha256.
 
+For a C2 recipient the transaction retires the restored epoch's live participations and unsent C2 logout jobs. The new epoch starts a new sequence space; do not reuse an old delivery or ACK proof. Account facts carried from the restored database are **not** evidence of post-backup changes. Keep ingress and RPs fenced until an independently verified current epoch/key, backup freshness and terminal deletion evidence have been reconciled. If that evidence is absent, do not reopen because two restored databases agree. A new login never revives an old sid.
+
+Once the OP starts, use the [formal stream recovery procedure](c2-revocation.md) to install a verified new-epoch snapshot and contiguous suffix under the RP fence. Validate that an old-generation PAGE, snapshot or ACK is rejected and that a formerly long-lived login cannot authenticate with its old Cookie. Do not derive fresh terminal facts from a restored watermark.
+
 ## Verify, coordinate and cut over
 
 1. Install new signing pair/kid. Consumers retire old kid, end old local sessions/password evidence/cache, and reconcile under a new generation; reject old in-flight replies. Never sort opaque epochs.

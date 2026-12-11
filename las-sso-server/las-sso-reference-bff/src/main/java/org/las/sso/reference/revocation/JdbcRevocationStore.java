@@ -51,28 +51,28 @@ final class JdbcRevocationStore {
     }
 
     void insert(RevocationTask task) {
-        transactions.executeWithoutResult(
-                status -> {
-                    guard(cipher);
-                    require(cipher.keyId().equals(task.keyId()), "KEY_CONFIGURATION_CHANGED");
+        transactions.executeWithoutResult(status -> insertWithinTransaction(task));
+    }
 
-                    jdbc.sql(
-                                    """
+    void insertWithinTransaction(RevocationTask task) {
+        guard(cipher);
+        require(cipher.keyId().equals(task.keyId()), "KEY_CONFIGURATION_CHANGED");
+        jdbc.sql(
+                        """
                 INSERT INTO reference_revocation.tasks
                     (id, registration_id, issuer, client_id, revocation_uri, token_type_hint, key_id, nonce, ciphertext)
                 VALUES (:id, :registration, :issuer, :client, :uri, :hint, :key, :nonce, :ciphertext)
                 """)
-                            .param("id", task.id())
-                            .param("registration", task.registrationId())
-                            .param("issuer", task.issuer())
-                            .param("client", task.clientId())
-                            .param("uri", task.uri())
-                            .param("hint", task.hint())
-                            .param("key", task.keyId())
-                            .param("nonce", task.nonce())
-                            .param("ciphertext", task.ciphertext())
-                            .update();
-                });
+                .param("id", task.id())
+                .param("registration", task.registrationId())
+                .param("issuer", task.issuer())
+                .param("client", task.clientId())
+                .param("uri", task.uri())
+                .param("hint", task.hint())
+                .param("key", task.keyId())
+                .param("nonce", task.nonce())
+                .param("ciphertext", task.ciphertext())
+                .update();
     }
 
     Optional<RevocationTask> claim(Duration lease) {

@@ -16,6 +16,7 @@
 | Manage users and OIDC clients | [Administrators](administrators.md) |
 | Call implemented endpoints | [API](api.md), [OpenAPI](../../api/openapi.json) |
 | Integrate a backend/BFF | [Integration](integration.md) |
+| Enroll and reconcile a formal C2 revocation stream | [C2 revocation](c2-revocation.md) |
 | Run reference BFF and its optional queue | [Reference sample](reference-bff.md) |
 
 Use the selected version's README and manifest for exact artifacts. Commands in deployment/operations run from the extracted package root; development commands run from the source checkout. Replace example paths with the reviewed target.

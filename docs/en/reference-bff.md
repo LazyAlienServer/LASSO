@@ -12,9 +12,11 @@ Default chain or `application-security` demonstrates application composition. In
 
 ## Durable-revocation profile
 
-Use `https,durable-revocation` only when selected. `config/reference-bff/durable-revocation.properties.example` supplies an independent PostgreSQL database,32byte AES key/base64 and key ID. The sample migrates reference V1/V2, never the SSO identity DB. Generate/store AES material privately, e.g. OpenSSL random32bytes encoded base64; do not substitute signing/TLS keys.
+Use `https,durable-revocation` only when selected. The package template `config/reference-bff/durable-revocation.properties.example` supplies an independent PostgreSQL database, 32-byte Base64 AES key and key ID. The sample migrates its own V1–V4 schema, never the SSO identity DB. Generate and store AES material privately; do not reuse signing or TLS keys.
 
 Committed encrypted tasks recover across worker restart, leases and retries. Eight failed attempts become dead; completed receipts default30days/batch100/hour. Pending/dead/leased work is never auto-purged. Pre-submit crash uncertainty remains consumer-owned; accepted task is not remote acknowledgement or persistent login.
+
+With `durable-revocation` and `las.sso.client.session-mode=independent`, the sample demonstrates transactional admission, BCL and revocation effects. It is **not** a polling, snapshot or recovery consumer and does not trust an absent, fenced or unverified scope. Supply formally reconciled scope/effects before admitting logins; never unseal an independently restored sample database based on its own epoch or cursor. It uses the SDK's in-memory activity policy, not authority-owned idle renewal. Optional `c2-resource` requires this authority and the separate custody configuration in [integration](integration.md).
 
 ## Offline inspection and recovery
 

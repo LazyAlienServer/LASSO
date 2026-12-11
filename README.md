@@ -15,7 +15,7 @@
 | 调用API | [API说明](docs/zh-CN/api.md)、[OpenAPI](api/openapi.json) |
 | 开发贡献 | [CONTRIBUTING](CONTRIBUTING.md) |
 
-当前软件版本为 [0.1.0-rc.2](https://github.com/LazyAlienServer/LASSO/releases/tag/v0.1.0-rc.2)（发行候选）。server、Starter 和参考 BFF 使用相同版本；当前限制和下一步集中在 [ROADMAP](ROADMAP.md)，版本变化见 [CHANGELOG](CHANGELOG.md)。
+当前检出的 server、Starter 和参考 BFF 使用本地集成版本 `0.1.0-c2.3`，见[构建与版本记录](release/README.md)。托管发行候选是 [0.1.0-rc.2](https://github.com/LazyAlienServer/LASSO/releases/tag/v0.1.0-rc.2)，其制品和验收不代表本检出。当前限制见 [ROADMAP](ROADMAP.md)，版本变化见 [CHANGELOG](CHANGELOG.md)。
 
 ## 本地开发
 
@@ -32,7 +32,7 @@ Linux使用`./gradlew`。SSO为`http://127.0.0.1:9000`，参考BFF另运行`:las
 
 ```powershell
 .\gradlew.bat bootJar --no-daemon --console=plain
-$jar = (Resolve-Path './build/libs/las-sso-server-0.1.0-rc.2.jar').Path
+$jar = (Resolve-Path './build/libs/las-sso-server-0.1.0-c2.3.jar').Path
 $hash = (Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash
 ./scripts/bootstrap-admin.ps1 -Username InitialAdmin -Profile local -JarPath $jar -ExpectedSha256 $hash
 ```
@@ -50,4 +50,4 @@ $hash = (Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash
 | `scripts/` | 校验、镜像和发行工具 |
 | `release/` | 显式包清单、模板与版本验收摘要 |
 
-真实配置/key/密码/备份放源码和包外；生成制品使用GitHub Release附件。已发布版本保来源与字节，不以当前源码覆盖历史验收。
+真实配置、密钥、密码和备份放源码与包外；托管发行制品使用 GitHub Release 附件，本地集成制品也不进 Git。已发布版本保留来源和原始字节，不以当前源码覆盖历史验收。

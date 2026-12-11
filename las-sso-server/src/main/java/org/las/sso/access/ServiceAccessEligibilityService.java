@@ -3,6 +3,8 @@ package org.las.sso.access;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.las.sso.config.LasSsoProperties;
+import org.las.sso.logout.C2AccountAudience;
+import org.las.sso.logout.C2Ledger;
 import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -74,6 +76,7 @@ public class ServiceAccessEligibilityService {
      * Advances the version of the subject's service-access state in the same transaction as the
      * account, credential, or deletion-state mutation.
      */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void advanceStateVersion(UUID subject, OffsetDateTime changedAt) {
         int updated =
                 jdbcClient
@@ -89,6 +92,24 @@ public class ServiceAccessEligibilityService {
                         .update();
         if (updated != 1) {
             throw new IllegalStateException("Service-access subject disappeared during update");
+        }
+        var recipients = C2AccountAudience.lock(jdbcClient, subject);
+        if (recipients.isEmpty()) return;
+        Decision current = evaluate(subject);
+        String kind =
+                "ACCOUNT_DELETED".equals(current.reason())
+                        ? "ACCOUNT_DELETED"
+                        : "ALLOWED".equals(current.decision())
+                                ? "ACCOUNT_ALLOWED"
+                                : "ACCOUNT_DENIED";
+        for (String recipient : recipients) {
+            C2Ledger.append(
+                    jdbcClient,
+                    current.stateEpoch(),
+                    recipient,
+                    kind,
+                    subject.toString(),
+                    current.stateVersion());
         }
     }
 

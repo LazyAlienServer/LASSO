@@ -22,33 +22,47 @@ final class JdbcRevocationQueue implements LasSsoRevocationTaskSink {
     @Override
     public void submit(ClientRegistration registration, String token, String hint) {
         try {
-            if (token == null
-                    || token.isBlank()
-                    || token.length() > 16384
-                    || !("refresh_token".equals(hint) || "access_token".equals(hint))) {
-                throw new IllegalArgumentException("Invalid revocation request");
-            }
-            String uri = endpoint(registration, allowLoopbackHttp);
-            var task =
-                    new RevocationTask(
-                            UUID.randomUUID(),
-                            registration.getRegistrationId(),
-                            registration.getProviderDetails().getIssuerUri(),
-                            registration.getClientId(),
-                            uri,
-                            hint,
-                            null,
-                            null,
-                            null,
-                            null,
-                            0);
-            store.insert(cipher.encrypt(task, token));
+            store.insert(task(destination(registration), token, hint));
         } catch (RuntimeException exception) {
-            // JDBC/registration exception text may contain SQL bind values, secrets or endpoint
-            // text.
+            // Registration and JDBC errors may contain credential material.
             throw new IllegalStateException("Durable revocation acceptance failed");
         }
     }
+
+    Destination destination(ClientRegistration registration) {
+        return new Destination(
+                registration.getRegistrationId(), registration.getProviderDetails().getIssuerUri(),
+                registration.getClientId(), endpoint(registration, allowLoopbackHttp));
+    }
+
+    void submitWithinTransaction(Destination destination, String token, String hint) {
+        store.insertWithinTransaction(task(destination, token, hint));
+    }
+
+    private RevocationTask task(Destination destination, String token, String hint) {
+        if (token == null
+                || token.isBlank()
+                || token.length() > 16384
+                || !("refresh_token".equals(hint) || "access_token".equals(hint))) {
+            throw new IllegalArgumentException("Invalid revocation request");
+        }
+        return cipher.encrypt(
+                new RevocationTask(
+                        UUID.randomUUID(),
+                        destination.registrationId(),
+                        destination.issuer(),
+                        destination.clientId(),
+                        destination.uri(),
+                        hint,
+                        null,
+                        null,
+                        null,
+                        null,
+                        0),
+                token);
+    }
+
+    record Destination(String registrationId, String issuer, String clientId, String uri) {}
 
     static String endpoint(ClientRegistration registration, boolean allowLoopbackHttp) {
         String issuer = registration.getProviderDetails().getIssuerUri();

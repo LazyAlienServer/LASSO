@@ -51,7 +51,7 @@ class OpenApiContractTest {
                     for (String suffix : suffixes) {
                         for (var verb : mapping.method()) {
                             String route = prefix + suffix;
-                            if (route.startsWith("/api/v1/") || route.startsWith("/internal/v1/"))
+                            if (isDocumentedMvcRoute(route))
                                 implemented.add(
                                         verb.name().toLowerCase(java.util.Locale.ROOT)
                                                 + " "
@@ -66,8 +66,7 @@ class OpenApiContractTest {
                 .properties()
                 .forEach(
                         entry -> {
-                            if (entry.getKey().startsWith("/api/v1/")
-                                    || entry.getKey().startsWith("/internal/v1/")) {
+                            if (isDocumentedMvcRoute(entry.getKey())) {
                                 entry.getValue()
                                         .properties()
                                         .forEach(
@@ -85,6 +84,12 @@ class OpenApiContractTest {
                         });
         assertThat(implemented).isNotEmpty();
         assertThat(documented).containsExactlyInAnyOrderElementsOf(implemented);
+    }
+
+    private static boolean isDocumentedMvcRoute(String route) {
+        return route.startsWith("/api/v1/")
+                || route.startsWith("/internal/v1/")
+                || route.startsWith("/.well-known/las-revocation-stream/v2/");
     }
 
     @Test

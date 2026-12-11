@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "version": "0.1.0-c2.3",
+  "kind": "scoped-local-integration",
+  "sourceBaseCommit": "d840151004485346b059b26bde0ef572dc6612e9",
+  "source": "OP and starter integration changes in the checkout containing this record; artifacts were built before committing.",
+  "productionApproved": false,
+  "hostedRelease": false,
+  "artifacts": {
+    "server": {"sha256": "4a4955b31e5dd707f16bffd4fdff999654f4d0e0684eedc56772fdb0878e9a92", "embeddedFlywayVersions": "V1-V20"},
+    "starter": {"coordinate": "org.las:las-sso-spring-boot-starter:0.1.0-c2.3", "jarSha256": "453cae09ecae9a309a053d0f416824112b573e050766f85da78d469459ecbc21", "pomSha256": "7ff5fd72dbda43a7c10bb6a833de74f6a46c9627ff010acefe8406b877c763ff", "moduleSha256": "390ab2fe071bcd23e9cc4c52e437b3046e97b4932f7a6e2f02bdd1bc6f33ce66"},
+    "reference-bff": {"sha256": "eae2d2c674ef2b43a74cfaa57e1413815a7c84d2f2478fad274ee91f74c278cf", "embeddedStarterMatchesPublishedJar": true}
+  },
+  "dependencyLockSha256": {
+    "server": "d3d4b5ccc7f4f05a36736d323d3165d95eb4f3814ad43ed17439a238f76a8600",
+    "starter": "2fc4da0ea83db0acf41529210806e1b8cf2659130036f1e7a5c4c37af2a2b758",
+    "reference-bff": "07d967217a0db9e128fcd8eb63e33aebeda1a8afc3230dc408b9245ccbb8fffc"
+  },
+  "tests": {
+    "serverScoped": {"tests": 10, "failures": 0, "errors": 0, "skipped": 0},
+    "serverPostgres": {"tests": 127, "failures": 0, "errors": 0, "skipped": 0},
+    "starterScoped": {"tests": 63, "failures": 0, "errors": 0, "skipped": 0},
+    "publishedStarterRetest": {"tests": 7, "failures": 0, "errors": 0, "skipped": 0},
+    "referencePostgres": {"tests": 4, "failures": 0, "errors": 0, "skipped": 0, "embeddedFlywayVersions": "V1-V4"}
+  },
+  "postgresAcceptance": {
+    "version": "18.4",
+    "transport": "Disposable loopback PostgreSQL and actual OP JARs over trusted loopback HTTPS",
+    "v16ToV20": {
+      "baselineVersion": "0.1.0-rc.2",
+      "baselineSha256": "2e764accc095ae42d38b15df63d7952d40f62281598f36d7a24d58fa2cd13cfb",
+      "appliedVersions": [17, 18, 19, 20],
+      "oldPendingCodeRemainedLegacy": true,
+      "existingAccountPreserved": true,
+      "automaticEnrollments": 0,
+      "explicitEnrollmentSignedDefaultSecondsAfterCodeExpiry": 1213200
+    },
+    "v19ToV20": {
+      "baselineVersion": "0.1.0-c2.1",
+      "baselineSha256": "9e344d5d55a38aec5f91d6e555d75184500131286f5fc9bb640cc9a1f75b2312",
+      "appliedVersions": [20],
+      "existingRowsUnchanged": true,
+      "oldPendingCodeAndHintStayShort": true,
+      "signedCoverageSecondsAfterCodeExpiry": {"default": 1213200, "thirtyDays": 2595600, "ninetyDays": 7779600, "shortenedPolicyNewLogin": 90000},
+      "refreshAndLegacyCompatibility": true,
+      "grantlessDeviceRevocation204AndExactEvent": true
+    },
+    "formalStream": {
+      "beforePageAndAfterEmptyPageAckStatus": [409, 409],
+      "observedContiguousPrefixEvents": 4,
+      "exactRevokedSidCount": 1,
+      "ackStatus": 204,
+      "ackDidNotRewind": true,
+      "verifiedSnapshotEntries": 5,
+      "snapshotAckStatus": 204
+    }
+  },
+  "scope": "Scoped checks only. OP PostgreSQL regressions used existing test assertions with only their database supplier adapted outside the checkout. Starter retest uses the published JAR instead of product class directories. Retention aging was seeded on the disposable database; protocol checks did not claim RP effects or outbound BCL delivery. No hosted packaging, production, or target deployment acceptance."
+}

@@ -18,20 +18,34 @@ public final class LasSsoSessionLifecycleListener
             LoggerFactory.getLogger(LasSsoSessionLifecycleListener.class);
     private final LasSsoBackChannelSessionStore sessions;
     private final LasSsoClientProperties properties;
+    private final LasSsoIndependentSession independent;
 
     public LasSsoSessionLifecycleListener(
             LasSsoBackChannelSessionStore sessions, LasSsoClientProperties properties) {
+        this(sessions, properties, null);
+    }
+
+    LasSsoSessionLifecycleListener(
+            LasSsoBackChannelSessionStore sessions,
+            LasSsoClientProperties properties,
+            LasSsoIndependentSession independent) {
         this.sessions = sessions;
         this.properties = properties;
+        this.independent = independent;
     }
 
     @Override
     public void sessionDestroyed(HttpSessionEvent event) {
+        if (independent != null) {
+            independent.end(event.getSession());
+            return;
+        }
         sessions.unregister(event.getSession().getId());
     }
 
     @Override
     public void sessionIdChanged(HttpSessionEvent event, String oldSessionId) {
+        if (independent != null) return;
         try {
             sessions.unregister(oldSessionId);
             Object context =
