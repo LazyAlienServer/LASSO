@@ -40,7 +40,11 @@ class HistoryMigrationIntegrationTest {
                 .update();
         var upgraded =
                 Flyway.configure().dataSource(data).locations("classpath:db/migration").load();
-        assertThat(upgraded.migrate().migrationsExecuted).isOne();
+        var pending = upgraded.info().pending();
+        assertThat(pending).isNotEmpty();
+        assertThat(pending[0].getVersion().toString()).isEqualTo("16");
+        assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(pending.length);
+        assertThat(upgraded.info().pending()).isEmpty();
         assertThat(upgraded.validateWithResult().validationSuccessful).isTrue();
         assertThat(jdbc.sql("SELECT count(*) FROM oauth2_authorization").query(Long.class).single())
                 .isOne();

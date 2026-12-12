@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -50,32 +51,26 @@ class ProductionStartupIntegrationTest {
     }
 
     @Test
-    void databaseMigrationCommandRunsWithoutWebOrConsoleAndIsRepeatable() {
-        long applied;
+    void databaseMigrationCommandRunsWithoutWebOrConsoleAndIsRepeatable() throws Exception {
+        String history =
+                "SELECT script FROM flyway_schema_history WHERE success ORDER BY installed_rank";
+        List<String> applied;
         try (ConfigurableApplicationContext context =
                 start(false, Map.of("las.sso.maintenance.command", "database-migrate"))) {
             assertThat(context).isNotInstanceOf(WebServerApplicationContext.class);
-            JdbcClient jdbc = context.getBean(JdbcClient.class);
-            applied =
-                    jdbc.sql("SELECT COUNT(*) FROM flyway_schema_history WHERE success")
-                            .query(Long.class)
-                            .single();
-            assertThat(applied).isEqualTo(16);
-            assertThat(
-                            jdbc.sql(
-                                            "SELECT MAX(version::integer) FROM flyway_schema_history WHERE success")
-                                    .query(Integer.class)
-                                    .single())
-                    .isEqualTo(16);
+            applied = context.getBean(JdbcClient.class).sql(history).query(String.class).list();
+            var shipped = context.getResources("classpath:db/migration/V*__*.sql");
+            assertThat(shipped).isNotEmpty();
+            assertThat(applied)
+                    .containsExactlyInAnyOrderElementsOf(
+                            java.util.Arrays.stream(shipped)
+                                    .map(org.springframework.core.io.Resource::getFilename)
+                                    .toList());
         }
         try (ConfigurableApplicationContext context =
                 start(false, Map.of("las.sso.maintenance.command", "database-migrate"))) {
-            assertThat(
-                            context.getBean(JdbcClient.class)
-                                    .sql("SELECT COUNT(*) FROM flyway_schema_history WHERE success")
-                                    .query(Long.class)
-                                    .single())
-                    .isEqualTo(applied);
+            assertThat(context.getBean(JdbcClient.class).sql(history).query(String.class).list())
+                    .containsExactlyElementsOf(applied);
         }
     }
 

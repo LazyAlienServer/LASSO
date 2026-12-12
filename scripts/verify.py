@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -128,6 +129,7 @@ def tests(require_no_skips, output=None):
     grand_total = dict.fromkeys(("tests", "failures", "errors", "skipped"), 0)
     invalid = False
     summary = {}
+    annotations = 10 if os.environ.get("GITHUB_ACTIONS") == "true" else 0
     for module, directory in MODULES.items():
         reports = sorted((directory / "build/test-results/test").glob("TEST-*.xml"))
         if not reports:
@@ -137,6 +139,21 @@ def tests(require_no_skips, output=None):
         totals = dict.fromkeys(grand_total, 0)
         for path in reports:
             suite = ET.parse(path).getroot()
+            if annotations and any(int(suite.get(key, 0)) for key in ("failures", "errors", "skipped")):
+                # Expose identifiers only; messages, parameter values and captured output stay private.
+                for case in suite.iter("testcase"):
+                    issue = next((p.tag for p in case if p.tag in ("failure", "error", "skipped")), None)
+                    if not issue or (issue == "skipped" and not require_no_skips):
+                        continue
+                    classname = case.get("classname", "")
+                    if not re.fullmatch(r"org\.las\.sso\.[\w.$]+", classname):
+                        classname = "unidentified suite"
+                    method = re.match(r"[A-Za-z_$][\w$]*(?=\()", case.get("name", ""))
+                    location = f"{classname}.{method[0]}" if method else classname
+                    print(f"::error title=JUnit {issue}::{module}: {location}")
+                    annotations -= 1
+                    if not annotations:
+                        break
             for key in totals:
                 totals[key] += int(suite.attrib.get(key, 0))
         print(f"{module}: " + json.dumps(totals))
