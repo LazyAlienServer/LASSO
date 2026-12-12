@@ -5,13 +5,14 @@
 - **[中文手册](zh-CN/README.md)**
 - **[English handbook](en/README.md)**
 - [OpenAPI](../api/openapi.json)
-
-默认部署：SSO/PG Compose配合同机单层外部Nginx。使用、部署和接入从手册进入；当前任务集中在[ROADMAP](../ROADMAP.md)。
+- [源码开发 / Source development](../las-sso-server/README.md) · [贡献规则 / Contributing](../CONTRIBUTING.md) · [当前限制 / Current limits](../ROADMAP.md)
 
 ## 决策与证据
 
-- [英文ADR](adr/) / [中文ADR](zh-CN/adr/)
-- [精选历史交付与安全复核](archive/README.md)
-- [版本验收JSON](../release/verification/)
+- [架构决策 / ADRs](adr/) · [中文 ADR](zh-CN/adr/)
+- [按版本找历史证据 / Historical evidence by version](archive/README.md)
+- [发行工具与打包边界 / Release tooling and package scope](../release/README.md)
 
-Current guides explain implemented behavior and procedures. ADRs explain accepted decisions. Archived records and JSON identify dated source/artifact verification; they are not current instructions. Superseded diaries remain in Git history.
+当前指南说明如何操作；ADR 记录设计理由；历史验收只对应记录中的源码和制品。下载、安装和验收应以目标版本的包、清单为准，不从历史记录复用操作或验收结论。
+
+Use the handbook for procedures and the ADRs for design decisions. Historical verification applies only to the source and artifacts it identifies. Use the selected package and its manifest for delivery, not an archived result.

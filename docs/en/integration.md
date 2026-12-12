@@ -12,7 +12,31 @@ Consumer links a stable `(issuer,sub)` UUID, not login username. Renaming does n
 
 ## 2. Install the exact Starter
 
-JDK21/Servlet Spring Boot Web, OIDC JSON converters, reviewed final BOM/locks. The package includes a file Maven repository:
+Use JDK 21 and Spring Boot's Servlet Web stack with OIDC JSON converters. Review the resolved BOM and dependency locks in the consumer. Choose exactly one artifact source; do not combine a source-built Starter with the hosted RC2 artifact set.
+
+### Source checkout C2.3
+
+From `las-sso-server/`, publish the source-built JAR, POM and Gradle `.module` to a new, empty file Maven repository. Replace the absolute path with your own; on Windows use `gradlew.bat` and an absolute `file:///C:/...` URI.
+
+```sh
+./gradlew :las-sso-spring-boot-starter:publishStarterPublicationToLasSsoRepository -PlasSsoPublishRepository=file:///absolute/path/to/new/maven
+```
+
+In a separate consumer build:
+
+```kotlin
+repositories {
+    maven { url = uri("file:///absolute/path/to/new/maven"); content { includeGroup("org.las") } }
+    mavenCentral()
+}
+dependencies { implementation("org.las:las-sso-spring-boot-starter:0.1.0-c2.3") }
+```
+
+Use the published files from that one build. For publication acceptance, resolve the same coordinate in isolated consumers both with Gradle's default metadata resolution and with POM-only resolution (`metadataSources { mavenPom(); ignoreGradleMetadataRedirection() }` in the file repository declaration). C2.3 is not a hosted release or an input version for the package tool. To run the matching sample, see [reference BFF source build](reference-bff.md#run-or-build-from-source).
+
+### Extracted release package
+
+Follow the selected package's README and verify its manifest from the extracted package root (`python scripts/verify-package.py`). The package includes its own exact file Maven repository. For the [hosted RC2 candidate](https://github.com/LazyAlienServer/LASSO/releases/tag/v0.1.0-rc.2), use the RC2 package and its handbook; RC2 does not provide the C2 paths described for C2.3 below. In a rendered package handbook the version in this snippet is the packaged version:
 
 ```kotlin
 repositories {
@@ -58,7 +82,7 @@ Verify code/state/session/nonce/PKCE and the ID token's signature, issuer, audie
 
 ## 4. Choose the session mode
 
-`las.sso.client.session-mode=legacy` is the default. It retains the existing repository, UserInfo, and automatic refresh behavior. When the OP has explicitly enrolled the registered OAuth client for C2, enable independent sessions for **new online logins only**:
+`las.sso.client.session-mode=legacy` is the default. It retains the existing repository, UserInfo, and automatic refresh behavior. C2 enrollment is per OAuth client, not tied to LASLOG. On versions that support C2, enable independent sessions for **new online logins only** after the OP has explicitly enrolled your registered client:
 
 ```properties
 las.sso.client.session-mode=independent

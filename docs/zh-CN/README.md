@@ -2,25 +2,17 @@
 
 [English](../en/README.md)
 
-| 要做什么 | 阅读 |
+| 读者 | 按任务查阅 |
 | --- | --- |
-| 了解模块与身份模型 | [架构](architecture.md) |
-| 了解信任、凭据与会话规则 | [安全](security.md) |
-| 配合同机单层外部Nginx安装 | [部署](deployment.md) |
-| 准备配置与秘密 | [配置](configuration.md) |
-| 重启、管理员重置、升级 | [运维](operations.md) |
-| 备份或恢复 | [恢复](recovery.md) |
-| 查看指标、配置告警 | [监控](monitoring.md) |
-| 启动或请求失败 | [排障](troubleshooting.md) |
-| 注册、改密、管理本人账号 | [用户](users.md) |
-| 管理用户与OIDC客户端 | [管理员](administrators.md) |
-| 调用已实现端点 | [API](api.md)、[OpenAPI](../../api/openapi.json) |
-| 接入后端/BFF | [接入](integration.md) |
-| 登记并对账 C2 正式撤销流 | [C2 撤销](c2-revocation.md) |
-| 运行参考BFF及可选撤销队列 | [参考样例](reference-bff.md) |
+| 用户 | [注册、找回密码、管理本人的设备与应用授权](users.md) |
+| 管理员 | [管理账号、审计与 OIDC 客户端](administrators.md) |
+| 运维人员 | [部署](deployment.md) → [配置](configuration.md)；[重启、重置管理员密码或升级](operations.md)、[监控](monitoring.md)、[备份恢复](recovery.md)、[排障](troubleshooting.md) |
+| 接入开发者 | [登记客户端并安装 Starter](integration.md)、[运行参考 BFF](reference-bff.md)、[登记并对账 C2 撤销](c2-revocation.md)、[API](api.md) 和 [OpenAPI](../../api/openapi.json) |
 
-精确制品以选定版本的README和manifest为准。部署/运维命令在解压包根执行，开发命令在源码目录执行；示例路径按实际目标调整。
+[架构](architecture.md)说明模块边界和身份模型；[安全](security.md)说明凭据与会话规则。
 
-默认拓扑为SSO/PG Compose加同机单层外部Nginx。正式域名/public HTTPS在正式上线时供应；软件隔离fixture不能替代目标验收。
+精确制品以选定版本的 README 和清单为准。部署、运维命令在解压包根执行；接入和参考 BFF 指南另行标注源码命令。按实际目标调整示例路径和配置。
 
-当前指南只保操作规则。[ADR](https://github.com/LazyAlienServer/LASSO/tree/main/docs/zh-CN/adr)保决策，[历史证据](https://github.com/LazyAlienServer/LASSO/tree/main/docs/archive)保日期结果。构建与协作见仓库CONTRIBUTING.md。
+默认由 Compose 运行 SSO 和 PostgreSQL，前置同机单层外部 Nginx。正式域名及 HTTPS 设置以实际部署为准；隔离验证不代替目标验收。
+
+[架构决策](https://github.com/LazyAlienServer/LASSO/tree/main/docs/zh-CN/adr)和[历史验证记录](https://github.com/LazyAlienServer/LASSO/blob/main/docs/archive/README.md)与本操作手册分开维护。

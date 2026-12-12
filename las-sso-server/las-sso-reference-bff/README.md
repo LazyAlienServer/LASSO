@@ -1,11 +1,5 @@
 # Reference BFF
 
-Runnable sample, not LASLOG. Full settings/optional queue: [中文](../../docs/zh-CN/reference-bff.md) / [English](../../docs/en/reference-bff.md).
+Runnable Starter consumer, not LASLOG and not a production C2 stream consumer. From the parent build, `:las-sso-reference-bff:bootRun` runs the sample on port 8088 after local SSO, and `:las-sso-reference-bff:bootJar` builds `build/libs/las-sso-reference-bff-0.1.0-c2.3.jar` inside this module. See the [source and package procedures](../../docs/en/reference-bff.md) / [源码与解压包流程](../../docs/zh-CN/reference-bff.md) for commands and settings.
 
-From parent build after local SSO:
-
-```sh
-./gradlew :las-sso-reference-bff:bootRun
-```
-
-Default port8088. Profiles: application-security for own chain, https for external identity/Secure Cookie, durable-revocation for independently configured encrypted queue. Default restart loses login; queue preserves accepted tasks only. Real deployment supplies independent client/secret/HTTPS endpoints outside source.
+The default is `legacy`. `application-security` demonstrates an application-owned security chain; `https` takes independently registered client settings; `durable-revocation` uses its own PostgreSQL database and encrypted queue. The queue preserves accepted tasks, not browser logins, and does not write to the SSO identity database.

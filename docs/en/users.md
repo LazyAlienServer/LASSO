@@ -12,7 +12,7 @@
 | Login/first temporary-password change | U02–U03 |
 | Edit profile/change login name | U04–U05 |
 | Password change/code rotation/recovery | U06–U08 |
-| Device revocation/logout/application grants | U09–U10 |
+| Revoke a device or an application's access, or sign out | U09–U10 |
 | Request/cancel deletion | U11 |
 
 Password:12–128 Unicode code points and ≤512 UTF-8 bytes, not username or bundled common passwords. Username is case-sensitive,3–24 letters/digits/underscore. SSO administrator is not a business administrator; email/MFA is not required.
@@ -117,16 +117,15 @@ Password:12–128 Unicode code points and ≤512 UTF-8 bytes, not username or bu
 
 **Expected:** SSO state ends and applicable notifications queue. Success is not evidence that every unavailable/offline BFF received it. **Failure:**404 means recheck expired/already ended row; uncertain request checks state, never reinstates logged-out identity on remote failure.
 
-## U10 Revoke one application's grants
+## U10 Revoke one application's access
 
-**Prerequisites:** Active SSO login; operation affects all your authorizations for that client, not one family/browser only.
+**Prerequisite:** Active SSO login. This revokes your access for the selected OAuth client across browsers, not just one session. It does not sign you out of SSO, revoke another application or delete business content.
 
-1. Visit `/account/authorizations`, verify name/client ID/scopes/recent-use label.
-2. Select “撤销授权”, check target in dialog, select “确认撤销”.
-3. Successful list removes that client; other clients and business content remain independent.
-4. Next use starts a new SSO flow; a partner may request consent again. Notifications are asynchronous.
+1. Open `/account/authorizations` and confirm the application name and client ID. Scopes and recent use describe recorded authorization data where available, not whether you are signed in to the application now.
+2. With C2, you can still revoke an application after its OAuth grants have been cleaned up, as long as SSO retains a revocable record of its independent login (C2 participation). An entry is not proof that the application or a session is online.
+3. Select “撤销授权”, verify the application in the dialog, then select “确认撤销”. On success the entry is removed. SSO removes the matching grants and consent and revokes any matching retained C2 participation. A later sign-in may request consent again.
 
-**Expected:** Your client's authorization/consent removed. **Failure:** Read list after timeout before retry. If a business session remains usable, its owner checks freshness/Back-channel; do not send Token captures to support.
+**What success means:** SSO applied the revocation. Where applicable, notification is asynchronous; success does not mean the application has already received or enforced it. **If the request times out:** Refresh the list before retrying. If the old business session remains usable, contact the application operator to check revocation processing; do not share token captures.
 
 ## U11 Request, inspect or cancel deletion
 

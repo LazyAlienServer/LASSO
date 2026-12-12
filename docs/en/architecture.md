@@ -8,9 +8,11 @@ The only Gradle build is `las-sso-server/`, Java21/Spring Boot/PostgreSQL:
 
 | Module | Responsibility |
 | --- | --- |
-| Server/root project | Identity, passwords, account lifecycle, SSO sessions, OIDC, eligibility, audit |
-| Spring Boot Starter | Servlet BFF integration; session-owned Tokens, refresh and logout hooks |
-| Reference BFF | Runnable sample and optional queue; not LASLOG or another business backend |
+| Server/root project (OpenID Provider, OP) | Identity, credentials, account lifecycle, SSO sessions, OIDC, eligibility, audit and authoritative C2 revocations |
+| Spring Boot Starter | Servlet BFF library; legacy token-backed sessions and the independent-session adapter contract |
+| Reference BFF | Runnable Starter consumer with an optional durable queue and JDBC authority example; not LASLOG or a production stream consumer |
+
+Only the reference BFF has a Gradle project dependency on the Starter. The server and Starter do not depend on one another or on the sample. The provider (OP) and relying party (RP) integrate through protocol and documented adapter contracts, not shared database tables.
 
 ```text
 Browser → host Nginx HTTPS → SSO → PostgreSQL
@@ -31,7 +33,7 @@ SSO owns human identity and credentials. Consumers own membership, roles, busine
 
 ## Persistence
 
-Flyway migrations are the schema source of truth. Application V1–V16 covers identity, framework `oauth2_*` authorization/client tables, JDBC Sessions, security metadata/history, transient challenges/limits and audit/outbox. The reference queue uses independent V1/V2 in `reference_revocation`.
+Flyway migrations are the schema source of truth. The C2.3 source includes OP migrations **V1–V20**: V1–V16 cover identity, framework `oauth2_*` tables, JDBC sessions, security state and audit/outbox; V17–V20 add C2 participation, formal stream state, logout-hint evidence and configurable participation coverage. The reference BFF's optional JDBC profile has its own **V1–V4** in `reference_revocation`, in a separate database. The Starter owns no schema. For an extracted release, use the selected version's embedded migrations, not the source checkout's ranges.
 
 Runtime uses a non-DDL role. Offline migration owns application objects; runtime may read but not write Flyway history. Tokens needed by the authorization framework can be stored in usable form, so database access and backups are sensitive. Passwords, codes and client secrets use digests.
 
@@ -43,4 +45,4 @@ Runtime uses a non-DDL role. Offline migration owns application objects; runtime
 - Security epoch is opaque; compare eligibility versions only within one issuer/subject/epoch. Restore requires a new epoch/key and consumer barriers.
 - Logout outbox acceptance, successful HTTP delivery and consumer execution are distinct stages.
 
-[Security](security.md) defines lifetimes; [API](api.md) and [integration](integration.md) define supported interfaces. The initial Starter is single-JVM; restarting a BFF ends its business login. Multi-instance/retained business login and independent eligibility events are deferred.
+[Security](security.md) defines lifetimes; [API](api.md) and [integration](integration.md) define supported interfaces. The Starter defaults to `legacy`. C2 is enrolled per OAuth client for new logins only and requires an RP-owned transaction adapter. OAuth grants and C2 participation have separate lifetimes. The default browser login is single-JVM and ends on BFF restart; the sample's durable queue does not make browser login persistent.

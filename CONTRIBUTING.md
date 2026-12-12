@@ -2,15 +2,15 @@
 
 ## Scope And Layout
 
-Use the existing three-module Gradle build under `las-sso-server/`. Keep domain packages grouped by responsibility: account/admin/access, OIDC/session/security, logout/maintenance and observability. Do not add business permissions, Minecraft identities or consumer database migrations to SSO. The starter is a library; JDBC revocation tables remain reference-only.
+Use the only Gradle build under `las-sso-server/`. The root project is the SSO provider and owns its Flyway migrations. The Starter is a Servlet BFF library and owns the consumer-facing contract, not an RP database or business permissions. The reference BFF is a runnable consumer and the sole project that depends on the Starter; its JDBC adapter and migrations remain reference-only. Do not add a project dependency between Server and Starter, or from either to the reference BFF. Keep changes on the owning side of the protocol or adapter boundary. Do not put consumer database migrations, business authorization or Minecraft identities in SSO.
 
 Java production code belongs in `src/main/java`; tests mirror the relevant package under `src/test/java`. Keep test probes and fixture-only security chains out of production sources. Versioned Flyway migrations are append-only: add the next `V<number>__description.sql`, never rewrite an already applied migration.
 
 ## Formatting And Build
 
-- UTF-8, four-space Java indentation, LF text endings; Windows batch launchers use CRLF. EditorConfig and Git attributes define these rules.
+- Use UTF-8, four spaces per Java indentation level (no tabs) and LF text endings; Windows batch launchers use CRLF. EditorConfig and Git attributes define these rules.
 - General text and application JSON use UTF-8. Reject malformed input instead of replacement decoding; preserve protocol-defined ASCII/binary formats and OAuth form encoding. Application/internal errors share Problem Detail and request IDs; OAuth/OIDC, browser navigation and monitoring keep their native formats.
-- Java uses Spotless with a pinned Google Java Format AOSP style. Run `spotlessApply`, then `spotlessCheck`; do not manually align imports or suppress formatter checks.
+- Java formatting in all three modules is owned by Spotless with the pinned Google Java Format AOSP style. Run `spotlessApply`, then `spotlessCheck`; do not manually align imports or suppress formatter checks.
 - Versions belong in `gradle/libs.versions.toml`; dependency repositories belong in `settings.gradle.kts`. Commit the affected module locks after intentional resolution changes.
 - JDK 21/release 21, JUnit Platform and reproducible archive conventions are shared by the root build. Module scripts declare their module-specific plugins, dependencies and publishing only.
 - Keep Java/Kotlin/SQL/PowerShell comments short and explanatory. Use typed APIs and parameterized SQL; secrets/identity data are not metric labels or exception-message payloads.
@@ -28,9 +28,20 @@ After intentional dependency changes resolve every affected module, for example:
 .\gradlew.bat dependencies :las-sso-spring-boot-starter:dependencies :las-sso-reference-bff:dependencies --write-locks --no-daemon --console=plain
 ```
 
-## Verification
+## Tests and verification
 
-Use focused regressions while developing, and a complete database-required build before integrating shared authentication/persistence changes. Add tests for meaningful boundary/behavior changes, not a line-by-line copy of implementation. PostgreSQL Testcontainers require Docker; inspect actual failure/error/skipped counts. CI runs the same full build on Linux and parses maintenance PowerShell scripts on Windows.
+Put regressions where the public behavior is owned:
+
+| Where | What to verify |
+| --- | --- |
+| Server | Account and admin flows, OIDC/API contracts, session and revocation effects, PostgreSQL migrations, transactions and outbox behavior |
+| Starter | Consumer security-chain, callback, adapter, session and logout contracts; use local HTTP fixtures for protocol behavior without depending on the server's implementation |
+| Reference BFF | Sample wiring and actual PostgreSQL queue, JDBC authority and maintenance behavior; a sample test does not prove a production RP's reconciliation |
+| `scripts/browser/` | Source-DOM interactions such as dialog, submit, retry and focus behavior; these do not prove server persistence or a packaged flow |
+
+For new Java tests, use `*Test` for focused unit/contract tests and `*IntegrationTest` when exercising a composed security chain, HTTP boundary or database. Name lower-camel-case test methods for the observed behavior and condition, for example `rejectedReceiverDoesNotPreventAnotherReceiverFromCompleting`. Assert the result a caller can observe and, where relevant, that unrelated state is unchanged. Do not test only wiring or echo the implementation.
+
+Use focused `test --tests '<fully.qualified.TestClass>'` runs in the owning Gradle project while developing. Use the database-required build above for CI/integration acceptance; PostgreSQL Testcontainers require Docker, and skipped tests do not count as database coverage. CI builds on Linux and parses maintenance PowerShell scripts on Windows.
 
 From the repository root:
 

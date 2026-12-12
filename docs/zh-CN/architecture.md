@@ -8,9 +8,11 @@
 
 | 模块 | 职责 |
 | --- | --- |
-| Server根项目 | 身份、密码、账号生命周期、SSO会话、OIDC、资格、审计 |
-| Spring Boot Starter | Servlet BFF接入、会话拥有的Token、刷新和退出接点 |
-| Reference BFF | 可运行样例与可选队列，不是LASLOG等业务后端 |
+| Server 根项目（OpenID 提供方，OP） | 身份、凭据、账号生命周期、SSO 会话、OIDC、资格、审计和权威 C2 撤销状态 |
+| Spring Boot Starter | Servlet BFF 接入库，提供旧版 Token 会话与独立会话适配契约 |
+| 参考 BFF | 使用 Starter 的可运行样例，演示可选持久队列和 JDBC 权威适配器，不是 LASLOG 或生产撤销流消费端 |
+
+只有参考 BFF 在 Gradle 中依赖 Starter。Server 与 Starter 互不依赖，也不依赖样例。提供方（OP）和接入应用（RP）通过协议和适配契约接入，不共享数据库表。
 
 ```text
 浏览器 → 主机Nginx HTTPS → SSO → PG
@@ -31,7 +33,7 @@ SSO管人类身份和凭据，消费方管成员、角色、业务权限和Minec
 
 ## 持久化
 
-Flyway迁移是schema权威。应用V1–V16含身份、框架`oauth2_*`客户端/授权、JDBC Session、安全元数据/历史、短期challenge/limit及audit/outbox。参考队列在独立`reference_revocation`中使用V1/V2。
+数据库结构以 Flyway 迁移为准。C2.3 源码的 OP 迁移为 **V1–V20**：V1–V16 包含身份、框架 `oauth2_*` 表、JDBC 会话、安全状态及审计/投递队列；V17–V20 增加 C2 参与、正式撤销流状态、退出提示证据及可配置的参与保留期限。参考 BFF 的可选 JDBC profile 在独立数据库的 `reference_revocation` 中使用自己的 **V1–V4**。Starter 不拥有数据库结构。使用已解压的发行包时，以该版本内嵌迁移为准，不套用源码范围。
 
 runtime无DDL权限，离线migrator拥有对象；runtime可读、不可写Flyway历史。授权框架需要的Token可能以可用值持久化，因此DB和backup按敏感存储保护；密码、恢复码、client secret使用摘要。
 
@@ -43,4 +45,4 @@ runtime无DDL权限，离线migrator拥有对象；runtime可读、不可写Flyw
 - epoch不透明；资格版本只在同issuer/subject/epoch比较。恢复需新epoch/key及消费方屏障。
 - outbox接受、HTTP投递成功、消费方执行为不同阶段。
 
-期限见[安全](security.md)，接口见[API](api.md)与[接入](integration.md)。初期Starter单JVM，BFF重启结束业务登录；多实例/持久业务登录及独立资格事件延期。
+期限见[安全](security.md)，接口见 [API](api.md) 与[接入](integration.md)。Starter 默认 `legacy`。C2 按 OAuth 客户端登记，只作用于新登录，并要求接入应用提供事务适配器。OAuth 授权与 C2 参与的有效期相互独立。默认浏览器登录保存在单个 JVM，BFF 重启即结束；样例的持久队列不会使浏览器登录持久化。

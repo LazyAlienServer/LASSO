@@ -54,6 +54,8 @@ CSRF为session状态，不假设独立CSRF Cookie。同jar GET `/api/v1/csrf`，
 
 注册 Location 不表示存在 GET `/api/v1/users/{id}`；无通用 `/api/v1/me` 摘要/头像上传。注册和修改资料的显示名统一为 1–64 个 Unicode 码点（不是 UTF-16 单元、字节或字形簇）；修改资料会去除首尾空白。两个浏览器表单也按码点计数。头像 null 或 default-alien-01，login 字段为 **rememberDevice**。
 
+`GET /api/v1/me/authorizations` 只列 OAuth 授权，与[账号页](users.md#u10-撤销某个应用的访问)不同，不会仅因 C2 参与而增加列表项。`DELETE /api/v1/me/authorizations/{clientId}` 针对选定客户端撤销，也处理其仍可撤销的 C2 参与；`204` 表示 SSO 已处理，不代表应用已收到或已执行撤销。
+
 ## 内部资格
 
 GET `/internal/v1/principals/{UUID}/service-access`，FIRST_PARTY Basic/no-store，精确七字段issuer/subject/decision/reason/stateEpoch/stateVersion/changedAt。未知主体200 DENIED/PRINCIPAL_NOT_FOUND、version0/changedAt=null。epoch/存储503，认证/预算/网络异常为不可用，不造账号封禁或ALLOWED。

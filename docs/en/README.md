@@ -2,25 +2,17 @@
 
 [中文](../zh-CN/README.md)
 
-| Task | Read |
+| Who | Tasks |
 | --- | --- |
-| Understand modules and identity | [Architecture](architecture.md) |
-| Understand trust, credentials and sessions | [Security](security.md) |
-| Install SSO behind one host Nginx | [Deployment](deployment.md) |
-| Supply environment and secrets | [Configuration](configuration.md) |
-| Restart, reset administrator, upgrade | [Operations](operations.md) |
-| Back up or restore | [Recovery](recovery.md) |
-| Collect metrics and alerts | [Monitoring](monitoring.md) |
-| Diagnose a failed startup or request | [Troubleshooting](troubleshooting.md) |
-| Register, change password, manage account | [Users](users.md) |
-| Manage users and OIDC clients | [Administrators](administrators.md) |
-| Call implemented endpoints | [API](api.md), [OpenAPI](../../api/openapi.json) |
-| Integrate a backend/BFF | [Integration](integration.md) |
-| Enroll and reconcile a formal C2 revocation stream | [C2 revocation](c2-revocation.md) |
-| Run reference BFF and its optional queue | [Reference sample](reference-bff.md) |
+| Users | [Register, recover a password, manage your devices and app access](users.md) |
+| Administrators | [Manage users, audit records and OIDC clients](administrators.md) |
+| Operators | [Deploy](deployment.md) → [configure](configuration.md); [restart, reset an administrator or upgrade](operations.md); [monitor](monitoring.md), [back up or restore](recovery.md), [troubleshoot](troubleshooting.md) |
+| Integration developers | [Register a client and install the Starter](integration.md); [run the reference BFF](reference-bff.md); [enroll and reconcile C2 revocations](c2-revocation.md); [API](api.md) and [OpenAPI](../../api/openapi.json) |
 
-Use the selected version's README and manifest for exact artifacts. Commands in deployment/operations run from the extracted package root; development commands run from the source checkout. Replace example paths with the reviewed target.
+[Architecture](architecture.md) covers module boundaries and identity; [Security](security.md) covers credentials and session rules.
 
-The default deployment is one SSO/PostgreSQL Compose and one external Nginx on the same host. Official domain/public HTTPS is supplied at formal launch; isolated software fixtures are not target acceptance.
+Use the selected version's README and manifest for exact artifacts. Run deployment and operations commands from the extracted package root. The Starter and reference BFF guides label their separate source-checkout instructions. Replace example paths and settings with the reviewed target.
 
-Current guides contain operational rules. [ADRs](https://github.com/LazyAlienServer/LASSO/tree/main/docs/adr) record decisions; [archived evidence](https://github.com/LazyAlienServer/LASSO/tree/main/docs/archive) records dated verification. Build and contribution instructions are in the repository's CONTRIBUTING.md.
+The default deployment is SSO and PostgreSQL in Compose behind one external Nginx on the same host. Choose the public domain and HTTPS settings for the actual deployment; isolated fixtures do not establish target acceptance.
+
+[Architecture decisions](https://github.com/LazyAlienServer/LASSO/tree/main/docs/adr) and [historical verification](https://github.com/LazyAlienServer/LASSO/blob/main/docs/archive/README.md) are separate from these procedures.

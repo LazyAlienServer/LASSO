@@ -54,6 +54,8 @@ Clients branch on HTTP status and stable code, not localized title/detail. Unhan
 
 Registration Location does not establish a GET `/api/v1/users/{id}`. There is no generic `/api/v1/me` summary or avatar upload. Registration and profile display names share a 1–64 Unicode-code-point limit (not UTF-16 units, bytes or grapheme clusters); profile updates strip surrounding whitespace. Both browser forms use the same code-point count. Avatar is null or default-alien-01. Login form field is **rememberDevice**.
 
+`GET /api/v1/me/authorizations` lists OAuth authorizations. Unlike the [account page](users.md#u10-revoke-one-applications-access), it does not add rows for C2 participation alone. `DELETE /api/v1/me/authorizations/{clientId}` applies revocation for the selected client, including its revocable C2 participation; `204` means SSO applied the revocation, not that the application has received or enforced it.
+
 ## Internal eligibility
 
 GET `/internal/v1/principals/{UUID}/service-access`, FIRST_PARTY Basic, no-store. Exact seven fields: issuer/subject/decision/reason/stateEpoch/stateVersion/changedAt. Unknown subject returns200 DENIED/PRINCIPAL_NOT_FOUND, version0, null changedAt. Epoch/storage failure is503; auth/rate/network faults are unavailable, not an invented account ban or ALLOWED.
