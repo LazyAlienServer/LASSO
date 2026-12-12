@@ -39,7 +39,7 @@ class ReleaseToolsTest(unittest.TestCase):
 
     def test_unsafe_ambiguous_or_invalid_versions_are_rejected(self):
         for version in ("../0.1.0", "0.1.0/../../x", "01.1.0", "0.01.0", "0.1.00",
-                        "0.1.0-rc.0", "0.1.0-rc.01", "0.1.0-dev.20260230.1",
+                        "0.1.0-rc.0", "0.1.0-rc.01", "0.1.0-dev.20260230.1", "0.1.0-c2.3",
                         "0.1.0-dev.20261009.0", "0.1.0-SNAPSHOT", "v0.1.0", "0.1.0+local", "0.1.0\n"):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 delivery_kind(version)
@@ -156,7 +156,8 @@ class ReleaseToolsTest(unittest.TestCase):
                         target = urlsplit(link)
                         if target.scheme or not target.path: continue
                         destination = (path.parent / unquote(target.path)).resolve()
-                        self.assertTrue(destination.is_relative_to(root) and destination.exists(), path)
+                        self.assertTrue(destination.is_relative_to(root) and destination.exists(),
+                                        f"{path.relative_to(root)} -> {link}")
                 self.assertEqual({p.name for p in (root / "docs/en").glob("*.md")},
                                  {p.name for p in (root / "docs/zh-CN").glob("*.md")})
                 self.assertEqual(json.loads((root / "api/openapi.json").read_text())["info"]["version"], version)

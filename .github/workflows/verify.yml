@@ -34,17 +34,22 @@ jobs:
       - name: Docker availability
         run: docker info
       - name: Build all modules with database coverage
+        id: gradle_build
         working-directory: las-sso-server
         run: bash ./gradlew build :las-sso-spring-boot-starter:generatePomFileForStarterPublication :las-sso-spring-boot-starter:generateMetadataFileForStarterPublication -PrequireDatabaseTests=true --no-daemon --console=plain
       - name: Verify test reports
-        if: always()
+        id: test_reports
+        if: ${{ !cancelled() && (steps.gradle_build.outcome == 'success' || steps.gradle_build.outcome == 'failure') }}
         run: python scripts/verify.py tests --require-no-skips --output las-sso-server/build/test-summary.json
       - name: Retain count-only test summary
-        if: always()
+        if: >-
+          ${{ !cancelled() && (steps.test_reports.outcome == 'success' ||
+              (steps.test_reports.outcome == 'failure' && hashFiles('las-sso-server/build/test-summary.json') != '')) }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: test-summary
           path: las-sso-server/build/test-summary.json
+          if-no-files-found: error
           retention-days: 7
 
   powershell:

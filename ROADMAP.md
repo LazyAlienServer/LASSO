@@ -1,6 +1,6 @@
 # 当前任务 / Roadmap
 
-托管发行候选：[0.1.0-rc.2 预发布](https://github.com/LazyAlienServer/LASSO/releases/tag/v0.1.0-rc.2)，其构建、扫描及包证据随 Release 附件和包内 provenance 交付。[RC1 验收证据](https://github.com/LazyAlienServer/LASSO/blob/7f2b905e7d6b4161d1bf7d380558ead8e8415f2b/release/verification/0.1.0-rc.1.json)仅覆盖 RC1。本检出的 [C2.3 本地集成](release/README.md)另有定向验收，不是新托管发行或生产批准。
+托管发行候选：[0.1.0-rc.2 预发布](https://github.com/LazyAlienServer/LASSO/releases/tag/v0.1.0-rc.2)，其构建、扫描及包证据随 Release 附件和包内 provenance 交付。[RC1 验收证据](https://github.com/LazyAlienServer/LASSO/blob/7f2b905e7d6b4161d1bf7d380558ead8e8415f2b/release/verification/0.1.0-rc.1.json)仅覆盖 RC1。[C2.3 本地集成证据](https://github.com/LazyAlienServer/LASSO/blob/956a92db336975abee483f97327aefb5086eb389/release/verification/0.1.0-c2.3.json)仅覆盖该版本的定向验收，不是新托管发行或生产批准。
 
 | 顺序 | 软件发行任务 |
 | --- | --- |
@@ -20,6 +20,6 @@ RC镜像有3条High来自未调用但仍存在的pebble；不能据Java依赖扫
 
 ## English
 
-The hosted candidate is RC2, not stable or production approval. Its build, scan and package evidence ships as Release assets and package provenance; historical RC1 acceptance does not transfer. The checkout's [local C2.3 integration](release/README.md) has separate scoped evidence; it is not a hosted release. RC2 consolidated the guides and addressed API errors/request IDs, strict JSON/Unicode, 64-code-point display names, machine-endpoint errors, OAuth revocation Basic encoding, JWKS and Discovery, with parameterized-SQL review and isolated PostgreSQL regressions. Repair inherited pebble image findings and complete remaining candidate acceptance before stable 0.1.0 with its own provenance.
+The hosted candidate is RC2, not stable or production approval. Its build, scan and package evidence ships as Release assets and package provenance; historical RC1 acceptance does not transfer. The [local C2.3 integration evidence](https://github.com/LazyAlienServer/LASSO/blob/956a92db336975abee483f97327aefb5086eb389/release/verification/0.1.0-c2.3.json) applies only to that version's scoped acceptance; it is not a hosted release or production approval. RC2 consolidated the guides and addressed API errors/request IDs, strict JSON/Unicode, 64-code-point display names, machine-endpoint errors, OAuth revocation Basic encoding, JWKS and Discovery, with parameterized-SQL review and isolated PostgreSQL regressions. Repair inherited pebble image findings and complete remaining candidate acceptance before stable 0.1.0 with its own provenance.
 
 Selected target is one host Nginx plus SSO/PostgreSQL Compose. Formal public domain/HTTPS is supplied at launch; actual Linux/network/custody/monitoring/off-host recovery/capacity and per-consumer enforcement need target evidence. Existing release bytes and dated evidence stay immutable. Deferred features remain separate decisions.
