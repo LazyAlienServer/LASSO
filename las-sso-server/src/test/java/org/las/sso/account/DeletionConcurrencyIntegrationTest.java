@@ -36,6 +36,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -64,9 +65,14 @@ class DeletionConcurrencyIntegrationTest {
 
     private final java.util.List<UUID> fixtures = new java.util.ArrayList<>();
 
+    // Stub the spy, not the MANDATORY transaction interceptor. The job still calls the proxy.
+    private ServiceAccessEligibilityService eligibilitySpy() {
+        return AopTestUtils.getUltimateTargetObject(eligibility);
+    }
+
     @AfterEach
     void removeRequests() {
-        Mockito.reset(eligibility);
+        Mockito.reset(eligibilitySpy());
         for (UUID id : fixtures)
             jdbc.sql("DELETE FROM account_deletion_requests WHERE id = :id")
                     .param("id", id)
@@ -625,7 +631,7 @@ class DeletionConcurrencyIntegrationTest {
                                 }
                                 return invocation.callRealMethod();
                             })
-                    .when(eligibility)
+                    .when(eligibilitySpy())
                     .advanceStateVersion(
                             Mockito.any(UUID.class), Mockito.any(OffsetDateTime.class));
 
@@ -665,7 +671,7 @@ class DeletionConcurrencyIntegrationTest {
                             }
                             return invocation.callRealMethod();
                         })
-                .when(eligibility)
+                .when(eligibilitySpy())
                 .advanceStateVersion(Mockito.any(UUID.class), Mockito.any(OffsetDateTime.class));
 
         assertThatThrownBy(job::run).isInstanceOf(IllegalStateException.class);
@@ -679,7 +685,7 @@ class DeletionConcurrencyIntegrationTest {
         assertThat(events(held.userId(), "DELETION_HOLD_EXPIRED")).isZero();
         assertThat(credentials(held.userId())).isOne();
         assertThat(credentials(pending.userId())).isOne();
-        Mockito.reset(eligibility);
+        Mockito.reset(eligibilitySpy());
         assertThat(job.run()).isEqualTo(3);
     }
 
