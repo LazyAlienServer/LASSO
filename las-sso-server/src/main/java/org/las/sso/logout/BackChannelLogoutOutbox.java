@@ -28,7 +28,7 @@ public class BackChannelLogoutOutbox {
         if (activeOpSession) {
             enqueueLegacy(userId, sid, null, null, reason, now);
         }
-        return revoked.any();
+        return revoked.participationRevoked();
     }
 
     public int enqueueForAuthorization(
@@ -37,9 +37,15 @@ public class BackChannelLogoutOutbox {
         return enqueueLegacy(userId, null, null, authorizationId, reason, now);
     }
 
-    public int enqueueForClient(UUID userId, String clientId, String reason, OffsetDateTime now) {
-        return revokeParticipations(userId, null, clientId, reason, now).notifications()
-                + enqueueLegacy(userId, null, clientId, null, reason, now);
+    public Revocation enqueueForClient(
+            UUID userId, String clientId, String reason, OffsetDateTime now) {
+        Revocation participation = revokeParticipations(userId, null, clientId, reason, now);
+        int legacy = enqueueLegacy(userId, null, clientId, null, reason, now);
+        return legacy == 0
+                ? participation
+                : new Revocation(
+                        participation.participationRevoked(),
+                        participation.notifications() + legacy);
     }
 
     /** Called with the client's metadata row locked before deleting any of its grants. */
@@ -198,7 +204,7 @@ public class BackChannelLogoutOutbox {
                 .update();
     }
 
-    private record Revocation(boolean any, int notifications) {}
+    public record Revocation(boolean participationRevoked, int notifications) {}
 
     private record Participant(String recipient, UUID userId, String sid, String uri) {}
 

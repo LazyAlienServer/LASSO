@@ -95,7 +95,8 @@ public class UiPageController {
     String accountAuthorizations(Authentication authentication, Model model) {
         LasUserPrincipal principal = requireReadyPrincipal(authentication);
         populateAccountModel(model, principal);
-        model.addAttribute("authorizations", accountManagement.authorizations(principal.userId()));
+        model.addAttribute(
+                "applications", accountManagement.revocableApplications(principal.userId()));
         return "account-authorizations";
     }
 

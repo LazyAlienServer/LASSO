@@ -14,30 +14,34 @@
       <div class="passport-section-index"><span class="target-mark" aria-hidden="true"></span> ACCESS / 04 <i></i></div>
       <article class="passport-panel authorization-panel">
         <header class="authorization-heading">
-          <div><p class="passport-kicker">OIDC ACCESS</p><h1 id="authorizations-title">已授权应用</h1><span>查看哪些服务正在使用你的通行证</span></div>
-          <div class="authorization-count"><strong th:text="${#lists.size(authorizations)}">0</strong><span>个已授权应用</span></div>
+          <div><p class="passport-kicker">OIDC ACCESS</p><h1 id="authorizations-title">已授权应用</h1><span>管理授权或仍可撤销的应用登录记录；此列表不表示应用当前在线。</span></div>
+          <div class="authorization-count"><strong id="authorization-count" th:text="${#lists.size(applications)}">0</strong><span>个可撤销应用</span></div>
         </header>
 
         <input id="authorization-csrf" type="hidden" th:value="${_csrf.token}" th:data-header="${_csrf.headerName}">
-        <div id="authorization-message" class="status-message" role="status" tabindex="-1" hidden>
-          <strong>操作未完成</strong><span id="authorization-message-text"></span>
+        <div id="authorization-message" class="status-message success" role="status" tabindex="-1" hidden>
+          <strong>撤销已提交</strong><span>退出通知（如适用）会异步发送，此消息不表示应用已收到通知或已退出。</span>
         </div>
 
-        <div class="authorization-list" th:if="${!#lists.isEmpty(authorizations)}">
-          <article class="authorization-item" th:each="authorization : ${authorizations}">
-            <span class="application-mark" aria-hidden="true" th:text="${#strings.substring(authorization.clientName, 0, 1)}">L</span>
-            <div class="application-name"><strong th:text="${authorization.clientName}">LAS service</strong><small th:text="${authorization.clientId}">client-id</small></div>
-            <div class="application-scopes"><span>授权范围</span><div><b th:each="scope : ${authorization.scopes}" th:text="${scope}">openid</b><em th:if="${#lists.isEmpty(authorization.scopes)}">未记录</em></div></div>
-            <div class="application-used"><span>最近使用</span><strong th:text="${authorization.lastUsedLabel}">尚无记录</strong></div>
+        <div id="authorization-list" class="authorization-list" th:hidden="${#lists.isEmpty(applications)}">
+          <article class="authorization-item" th:each="entry : ${applications}">
+            <span class="application-mark" aria-hidden="true" th:text="${#strings.substring(entry.clientName, 0, 1)}">L</span>
+            <div class="application-name">
+              <strong th:text="${entry.clientName}">LAS service</strong><small th:text="${entry.clientId}">client-id</small>
+              <span th:unless="${entry.hasGrant}">没有授权记录，仍有可撤销的登录记录</span>
+            </div>
+            <div class="application-scopes" th:if="${entry.hasGrant}"><span>授权范围</span><div><b th:each="scope : ${entry.scopes}" th:text="${scope}">openid</b><em th:if="${#lists.isEmpty(entry.scopes)}">未记录</em></div></div>
+            <div class="application-used" th:if="${entry.hasGrant}"><span>最近签发</span><strong th:text="${entry.lastIssuedLabel}">尚无记录</strong></div>
             <button class="authorization-revoke" type="button"
-                    th:data-client-id="${authorization.clientId}"
-                    th:data-client-name="${authorization.clientName}">撤销授权</button>
+                    th:data-client-id="${entry.clientId}"
+                    th:data-client-name="${entry.clientName}"
+                    th:aria-label="|撤销 ${entry.clientName}|">撤销</button>
           </article>
         </div>
 
-        <div class="feature-state compact" th:if="${#lists.isEmpty(authorizations)}">
+        <div id="authorization-empty" class="feature-state compact" th:hidden="${!#lists.isEmpty(applications)}">
           <span class="feature-state-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"></path><path d="m4 7.5 8 4.5 8-4.5"></path></svg></span>
-          <h2>尚无已授权应用</h2><p>当你通过通行证登录 LAS 服务后，真实授权关系会显示在这里。</p>
+          <h2>没有可撤销的应用</h2><p>应用授权和仍可撤销的登录记录会显示在这里。</p>
         </div>
         <p class="implementation-note">撤销只影响所选应用；你的通行证和其他应用会话保持不变。</p>
       </article>
@@ -46,8 +50,8 @@
 
   <dialog id="authorization-revoke-dialog" class="passport-dialog" aria-labelledby="authorization-dialog-title">
     <form id="authorization-revoke-form" class="passport-dialog-card" method="dialog">
-      <div class="dialog-heading"><p>AUTHORIZATION CONTROL</p><h2 id="authorization-dialog-title">撤销应用授权</h2></div>
-      <p class="admin-dialog-description">撤销 <strong id="authorization-client-name"></strong> 的授权后，该应用会立即收到退出通知；再次使用时需要重新授权。</p>
+      <div class="dialog-heading"><p>AUTHORIZATION CONTROL</p><h2 id="authorization-dialog-title">撤销所选应用</h2></div>
+      <p class="admin-dialog-description">撤销 <strong id="authorization-client-name"></strong> 的授权和仍可撤销的登录记录。退出通知（如适用）会异步发送，应用可能不会立即退出。</p>
       <p id="authorization-dialog-error" class="field-error" aria-live="polite"></p>
       <div class="dialog-actions">
         <button id="authorization-dialog-cancel" class="secondary-button" type="button">取消</button>

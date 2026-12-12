@@ -801,7 +801,7 @@ class AuthorizationPersistenceTest {
                                 .string(org.hamcrest.Matchers.containsString("已授权应用")))
                 .andExpect(
                         org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
-                                .string(org.hamcrest.Matchers.containsString("真实授权关系会显示在这里")));
+                                .string(org.hamcrest.Matchers.containsString("没有可撤销的应用")));
 
         mockMvc.perform(get("/account/delete").with(user(principal)))
                 .andExpect(status().isOk())

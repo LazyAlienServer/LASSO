@@ -81,10 +81,11 @@ public class AccountAuthorizationService {
                         .list();
 
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
-        int logoutRequests =
+        var logout =
                 backChannelLogout.enqueueForClient(
                         userId, clientId, "USER_AUTHORIZATION_REVOKED", now);
-        if (authorizationIds.isEmpty() && logoutRequests == 0) {
+        int logoutRequests = logout.notifications();
+        if (authorizationIds.isEmpty() && !logout.participationRevoked()) {
             return new RevocationResult(0, 0);
         }
 
