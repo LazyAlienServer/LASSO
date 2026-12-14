@@ -6,11 +6,11 @@
 | --- | --- |
 | 已整理 | 统一双语指南、API来源及显式发行清单，完成链接/API/独立包回归 |
 | RC2 修复 | 应用/内部 API 错误和请求编号、严格 JSON/Unicode、64 码点显示名、协议机器端点错误、OAuth 撤销 Basic 编码、JWKS/Discovery；参数化 SQL 审查与隔离 PG 回归 |
-| 下一项 | 移除或升级SSO基础镜像继承的pebble，复扫新镜像并核Java入口/健康 |
-| 新候选 | 干净新版本构建、数据库测试、扫描、SDK/包/支持流程验收 |
+| RC3 基础镜像 | 改用固定摘要的 Temurin 21／Ubuntu Noble，不继承 Resolute 的 Pebble；复扫成品镜像和有效根文件系统，验证 Java 入口及就绪探针 |
+| RC3 验收 | 干净构建、数据库测试、扫描、SDK 与完整包、支持流程验收；旧版证据不可沿用 |
 | 正式版 | 核范围/限制，保存新版本来源及不可变制品，发布0.1.0 |
 
-RC镜像有3条High来自未调用但仍存在的pebble；不能据Java依赖扫描0声明镜像无漏洞。细节在版本证据，不改写已发布RC字节。
+旧候选镜像中的 Pebble 来自基础镜像，即使未被入口调用也在扫描范围内。Java 依赖扫描不能替代镜像扫描；旧制品与版本证据不改写。
 
 ## 目标上线
 
@@ -20,6 +20,6 @@ RC镜像有3条High来自未调用但仍存在的pebble；不能据Java依赖扫
 
 ## English
 
-The hosted candidate is RC2, not stable or production approval. Its build, scan and package evidence ships as Release assets and package provenance; historical RC1 acceptance does not transfer. The [local C2.3 integration evidence](https://github.com/LazyAlienServer/LASSO/blob/956a92db336975abee483f97327aefb5086eb389/release/verification/0.1.0-c2.3.json) applies only to that version's scoped acceptance; it is not a hosted release or production approval. RC2 consolidated the guides and addressed API errors/request IDs, strict JSON/Unicode, 64-code-point display names, machine-endpoint errors, OAuth revocation Basic encoding, JWKS and Discovery, with parameterized-SQL review and isolated PostgreSQL regressions. Repair inherited pebble image findings and complete remaining candidate acceptance before stable 0.1.0 with its own provenance.
+[Hosted RC2](https://github.com/LazyAlienServer/LASSO/releases/tag/v0.1.0-rc.2), RC1 acceptance and the [local C2.3 integration evidence](https://github.com/LazyAlienServer/LASSO/blob/956a92db336975abee483f97327aefb5086eb389/release/verification/0.1.0-c2.3.json) apply only to their original bytes and scope. The RC3 source uses digest-pinned Temurin 21 on Ubuntu Noble instead of inheriting Pebble from Resolute. Scan the exact new image and effective filesystem and check the Java entrypoint and readiness probe; a Java dependency scan is not an image scan. Verify RC3 with a clean build, database tests, scans, SDK and full-package checks and supported workflow acceptance. Stable 0.1.0 needs its own identified bytes and evidence.
 
 Selected target is one host Nginx plus SSO/PostgreSQL Compose. Formal public domain/HTTPS is supplied at launch; actual Linux/network/custody/monitoring/off-host recovery/capacity and per-consumer enforcement need target evidence. Existing release bytes and dated evidence stay immutable. Deferred features remain separate decisions.

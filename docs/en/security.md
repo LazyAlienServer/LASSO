@@ -49,4 +49,4 @@ Application SQL binds request-derived values through JDBC parameters, including 
 
 Keep passwords/peppers/client secrets, keys, codes, Tokens, Cookies and queue ciphertext out of Git, release packages and logs. Retain only bounded error categories/request IDs and sanitized evidence. Live RT/hints and pending/dead work are protected from automatic pruning; terminal session/credential retention minimum 90 days, expired authorization/RT/completed outbox minimum 30 days.
 
-V1 uses passwords without MFA/email. SSO role is not business authority. See repository ROADMAP.md for current release limitations, including the RC's inherited-image pebble findings.
+V1 uses passwords without MFA/email. SSO role is not business authority. See repository ROADMAP.md for candidate scope and image verification requirements. Published image findings apply only to the image that was scanned.

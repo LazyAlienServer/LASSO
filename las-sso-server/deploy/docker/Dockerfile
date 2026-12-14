@@ -1,5 +1,5 @@
-ARG JAVA_IMAGE=eclipse-temurin:21-jre@sha256:cff19e6215689161eb6162c11b86b0c60ddf802164f2eaf48d570f8fb79a36c5
-FROM ${JAVA_IMAGE}
+# Use Noble, not the default Resolute image that includes Pebble. Keep curl for Compose readiness.
+FROM eclipse-temurin:21-jre-noble@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443
 ARG SERVER_JAR
 ARG SERVER_SHA256
 ARG RELEASE_VERSION

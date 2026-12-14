@@ -12,9 +12,9 @@
 
 ## 2. 安装精确Starter
 
-使用 JDK 21、Spring Boot Servlet Web 和 OIDC JSON 转换器，审查消费工程实际解析的 BOM 和锁文件。以下两条路径二选一，不要将源码构建的 Starter 混入托管 RC2 的制品。
+使用 JDK 21、Spring Boot Servlet Web 和 OIDC JSON 转换器，审查消费工程实际解析的 BOM 和锁文件。以下两条路径二选一；即使版本号相同，也不要混用源码构建制品和随发行包提供的制品。
 
-### 从源码构建 C2.3
+### 从源码构建
 
 在 `las-sso-server/` 下将源码构建的 JAR、POM 和 Gradle `.module` 发布到新的空文件 Maven 仓。替换为自己的绝对路径；Windows 使用 `gradlew.bat` 和 `file:///C:/...` 格式的绝对 URI。
 
@@ -29,14 +29,14 @@ repositories {
     maven { url = uri("file:///absolute/path/to/new/maven"); content { includeGroup("org.las") } }
     mavenCentral()
 }
-dependencies { implementation("org.las:las-sso-spring-boot-starter:0.1.0-c2.3") }
+dependencies { implementation("org.las:las-sso-spring-boot-starter:0.1.0-rc.3") }
 ```
 
-只使用同一次构建发布的文件。验收发布产物时，用隔离的消费工程分别按 Gradle 默认元数据和仅 POM 解析同一坐标（仅 POM 时，在文件仓声明中设置 `metadataSources { mavenPom(); ignoreGradleMetadataRedirection() }`）。C2.3 不是托管发行，打包工具也不接受此版号。运行配套样例见[参考 BFF 源码构建](reference-bff.md#从源码运行或构建)。
+只使用同一次构建发布的文件。验收发布产物时，用隔离的消费工程分别按 Gradle 默认元数据和仅 POM 解析同一坐标（仅 POM 时，在文件仓声明中设置 `metadataSources { mavenPom(); ignoreGradleMetadataRedirection() }`）。运行配套样例见[参考 BFF 源码构建](reference-bff.md#从源码运行或构建)。
 
 ### 使用解压的发行包
 
-按该包的 README 在解压包根验证清单（`python scripts/verify-package.py`），使用包内对应版本的文件 Maven 仓。[托管 RC2 候选](https://github.com/LazyAlienServer/LASSO/releases/tag/v0.1.0-rc.2)须使用 RC2 包和随包手册，不提供下文的 C2.3 路径。随包手册中，以下依赖的版本会替换为包版本：
+按该包的 README 在解压包根验证清单（`python scripts/verify-package.py`）。只需 SDK 时，按发行提供的 SHA-256 校验 `las-sso-sdk-{{VERSION}}.zip`，再解压其中的 `<版本>/sdk/maven/` 文件仓；它和完整发行包内的 Starter 制品相同。[托管 RC2 候选](https://github.com/LazyAlienServer/LASSO/releases/tag/v0.1.0-rc.2)不提供下文的 C2 路径，应使用其随包手册。随包手册中，以下依赖的版本会替换为包版本：
 
 ```kotlin
 repositories {

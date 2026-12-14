@@ -12,9 +12,9 @@ Consumer links a stable `(issuer,sub)` UUID, not login username. Renaming does n
 
 ## 2. Install the exact Starter
 
-Use JDK 21 and Spring Boot's Servlet Web stack with OIDC JSON converters. Review the resolved BOM and dependency locks in the consumer. Choose exactly one artifact source; do not combine a source-built Starter with the hosted RC2 artifact set.
+Use JDK 21 and Spring Boot's Servlet Web stack with OIDC JSON converters. Review the resolved BOM and dependency locks in the consumer. Choose exactly one artifact source; do not mix source-built and packaged artifacts, even when they use the same version.
 
-### Source checkout C2.3
+### Build from source
 
 From `las-sso-server/`, publish the source-built JAR, POM and Gradle `.module` to a new, empty file Maven repository. Replace the absolute path with your own; on Windows use `gradlew.bat` and an absolute `file:///C:/...` URI.
 
@@ -29,14 +29,14 @@ repositories {
     maven { url = uri("file:///absolute/path/to/new/maven"); content { includeGroup("org.las") } }
     mavenCentral()
 }
-dependencies { implementation("org.las:las-sso-spring-boot-starter:0.1.0-c2.3") }
+dependencies { implementation("org.las:las-sso-spring-boot-starter:0.1.0-rc.3") }
 ```
 
-Use the published files from that one build. For publication acceptance, resolve the same coordinate in isolated consumers both with Gradle's default metadata resolution and with POM-only resolution (`metadataSources { mavenPom(); ignoreGradleMetadataRedirection() }` in the file repository declaration). C2.3 is not a hosted release or an input version for the package tool. To run the matching sample, see [reference BFF source build](reference-bff.md#run-or-build-from-source).
+Use the published files from that one build. For publication acceptance, resolve the same coordinate in isolated consumers both with Gradle's default metadata resolution and with POM-only resolution (`metadataSources { mavenPom(); ignoreGradleMetadataRedirection() }` in the file repository declaration). To run the matching sample, see [reference BFF source build](reference-bff.md#run-or-build-from-source).
 
 ### Extracted release package
 
-Follow the selected package's README and verify its manifest from the extracted package root (`python scripts/verify-package.py`). The package includes its own exact file Maven repository. For the [hosted RC2 candidate](https://github.com/LazyAlienServer/LASSO/releases/tag/v0.1.0-rc.2), use the RC2 package and its handbook; RC2 does not provide the C2 paths described for C2.3 below. In a rendered package handbook the version in this snippet is the packaged version:
+Follow the selected package's README and verify its manifest from the extracted package root (`python scripts/verify-package.py`). For SDK-only consumers, verify the companion `las-sso-sdk-{{VERSION}}.zip` against its release SHA-256 before extracting its `<version>/sdk/maven/` repository; it contains the same Starter publication as the full package. The [hosted RC2 candidate](https://github.com/LazyAlienServer/LASSO/releases/tag/v0.1.0-rc.2) predates the C2 paths below; use its own handbook. In a rendered package handbook the version in this snippet is the packaged version:
 
 ```kotlin
 repositories {

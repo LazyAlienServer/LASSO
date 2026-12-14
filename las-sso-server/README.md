@@ -28,7 +28,7 @@ Stop `bootRun` but keep PostgreSQL running. In a real PowerShell terminal, build
 ```powershell
 .\gradlew.bat :bootJar --no-daemon --console=plain
 if ($LASTEXITCODE -ne 0) { throw 'Local SSO build failed' }
-$jar = (Resolve-Path './build/libs/las-sso-server-0.1.0-c2.3.jar').Path
+$jar = (Resolve-Path './build/libs/las-sso-server-0.1.0-rc.3.jar').Path
 $hash = (Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash
 ./scripts/bootstrap-admin.ps1 -Username InitialAdmin -Profile local -JarPath $jar -ExpectedSha256 $hash
 ```

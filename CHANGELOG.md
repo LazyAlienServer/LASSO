@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-rc.3
+
+- Set the Server, Starter and reference BFF candidate to `0.1.0-rc.3`, carrying forward the opt-in C2 changes below. Legacy remains the default.
+- Use the digest-pinned Temurin 21 JRE on Ubuntu Noble instead of the Resolute variant that inherited Pebble. The SSO entrypoint and Curl readiness probe are unchanged; verify and scan the new image separately.
+- Package a standalone Starter SDK ZIP from the same Maven publication as the full delivery. CI actions now run on Node.js 24; database and package checks are unchanged.
+
+Server、Starter 和参考 BFF 更新到候选版 `0.1.0-rc.3`，保留默认 `legacy`。镜像切换到固定摘要的 Temurin 21／Ubuntu Noble，不再继承 Resolute 的 Pebble；原入口及就绪探针不变，新镜像需独立复扫和验收。发行包另生成同源 Starter SDK ZIP；CI actions 升级到 Node.js 24，保留数据库及打包检查。
+
 ## 0.1.0-c2.3 — local integration
 
 - Align the OP and starter at `0.1.0-c2.3`. This is a new integration coordinate, not a replacement for frozen C2 artifacts or a hosted release.

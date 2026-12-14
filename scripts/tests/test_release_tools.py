@@ -45,11 +45,19 @@ class ReleaseToolsTest(unittest.TestCase):
                 delivery_kind(version)
 
     def test_cli_keeps_existing_version_outputs_immutable(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory).resolve()
-            (root / "release/0.1.0").mkdir(parents=True)
-            with patch.object(package_release, "ROOT", root), patch.object(sys, "argv", ["package_release.py", "build", "0.1.0"]), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-                package_release.main()
+        for name in ("0.1.0", "las-sso-0.1.0.zip", "las-sso-sdk-0.1.0.zip"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
+                release = root / "release"
+                release.mkdir()
+                output = release / name
+                if output.suffix == ".zip":
+                    output.write_bytes(b"existing release")
+                else:
+                    output.mkdir()
+                with patch.object(package_release, "ROOT", root), patch.object(sys, "argv", ["package_release.py", "build", "0.1.0"]), contextlib.redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit):
+                    package_release.main()
+                self.assertIn("Version output already exists", stderr.getvalue())
 
     def test_cli_routes_stable_and_rc_versions_without_relaxing_source_build(self):
         with tempfile.TemporaryDirectory() as directory:

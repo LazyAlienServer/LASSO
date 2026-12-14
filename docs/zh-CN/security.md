@@ -49,4 +49,4 @@ refresh 重用撤销所属 family 并产生高危证据；其他 client 的 RT �
 
 密码/pepper/client secret、key、code、Token、Cookie及queue密文不进Git/发行包/日志；只保有界安全类别/requestId与脱敏证据。live RT/hint、pending/dead作业不自动裁剪；终态session/credential至少90天，过期授权/RT/成功outbox至少30天。
 
-V1用户名密码，无MFA/邮箱门槛，SSO角色不授业务权限。当前发行限制见仓库ROADMAP.md，包括RC继承镜像的pebble发现。
+V1 使用用户名和密码，无 MFA 或邮箱门槛；SSO 角色不授予业务权限。候选版范围及镜像验证要求见仓库 ROADMAP.md。已发布的镜像扫描发现只适用于被扫描的镜像。

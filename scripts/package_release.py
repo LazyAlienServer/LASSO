@@ -126,6 +126,30 @@ def zip_tree(root, destination, prefix=""):
             archive.writestr(info, path.read_bytes())
 
 
+def zip_sdk(stage, coordinates, destination):
+    version = coordinates.name
+    prefix = f"{version}/{coordinates.relative_to(stage).as_posix()}/"
+    files = tuple(f"las-sso-spring-boot-starter-{version}.{extension}{suffix}"
+                  for extension in ("jar", "pom", "module")
+                  for suffix in ("", ".md5", ".sha1", ".sha256", ".sha512"))
+    if {path.name for path in coordinates.iterdir()} != set(files):
+        raise ValueError("Unexpected Starter Maven publication files")
+    with zipfile.ZipFile(destination, "x") as archive:
+        # Match the consumer's archive reconstruction from the exact Maven publication.
+        for name in files:
+            path = coordinates / name
+            if path.is_symlink() or not path.is_file():
+                raise ValueError(f"Expected a regular Starter publication file: {name}")
+            info = zipfile.ZipInfo(prefix + name)
+            info.create_system = 0
+            archive.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
+
+
+def release_outputs(version):
+    directory = ROOT / "release"
+    return directory / version, directory / f"las-sso-{version}.zip", directory / f"las-sso-sdk-{version}.zip"
+
+
 def copy_templates(version, stage):
     """Render the real independent-package inputs; no artifact or source-evidence fabrication."""
     candidates = set(git("ls-files", "--cached", "--others", "--exclude-standard", "-z").split("\0"))
@@ -188,12 +212,15 @@ def package(version, work):
     sums = "".join(f"{sha(path)}  {path.relative_to(stage).as_posix()}\n" for path in sorted(stage.rglob("*")) if path.is_file())
     (stage / "provenance/SHA256SUMS").write_text(sums, encoding="utf-8", newline="\n")
     subprocess.run([sys.executable, str(stage / "scripts/verify-package.py")], check=True)
-    output = ROOT / "release" / version
-    distribution = ROOT / "release" / f"las-sso-{version}.zip"
+    output, distribution, sdk = release_outputs(version)
+    sdk_stage = work / "sdk.zip"
+    zip_sdk(stage, coordinates, sdk_stage)
     zip_tree(stage, work / "distribution.zip", prefix=version + "/")
     stage.rename(output)
     (work / "distribution.zip").rename(distribution)
+    sdk_stage.rename(sdk)
     print(f"Delivery created: release/{version}/ and release/{distribution.name}; ZIP SHA-256={sha(distribution)}")
+    print(f"Starter SDK created: release/{sdk.name}; ZIP SHA-256={sha(sdk)}")
 
 
 def main():
@@ -205,7 +232,7 @@ def main():
         delivery_kind(args.version)
     except ValueError as error:
         parser.error(str(error))
-    if (ROOT / "release" / args.version).exists() or (ROOT / "release" / f"las-sso-{args.version}.zip").exists():
+    if any(path.exists() or path.is_symlink() for path in release_outputs(args.version)):
         parser.error("Version output already exists; never overwrite a delivery")
     # Build evidence must live outside Gradle's cleanable build directories.
     work = ROOT / ".build-release" / args.version

@@ -14,7 +14,7 @@ With JDK 21, from `las-sso-server/`, start the local SSO and its development Pos
 
 ```sh
 ./gradlew :las-sso-reference-bff:bootJar
-java -jar las-sso-reference-bff/build/libs/las-sso-reference-bff-0.1.0-c2.3.jar
+java -jar las-sso-reference-bff/build/libs/las-sso-reference-bff-0.1.0-rc.3.jar
 ```
 
 `bootRun` starts the sample directly; `bootJar` produces the executable JAR. `compileJava` alone does not. The sample uses the Starter from the same Gradle build, so it does not need an SDK publication. For the default isolated loopback demonstration, use `http://127.0.0.1:8088` with SSO at `http://127.0.0.1:9000`; keep the same hostname through authorization. The default sample uses the SSO development preset `laslog-bff`. It is not a LASLOG requirement: use the `https` profile and externally supplied settings for an independently registered client.
@@ -31,7 +31,7 @@ Default chain or `application-security` demonstrates application composition. In
 
 ## Durable-revocation profile
 
-Use `https,durable-revocation` only when selected. The package template `config/reference-bff/durable-revocation.properties.example` shows the external settings for a separate PostgreSQL database, a 32-byte Base64 AES key and a key ID. The C2.3 source sample migrates its own V1–V4 schema, never the SSO identity DB; a package uses the migrations embedded in that version's JAR. Generate and store AES material privately; do not reuse signing or TLS keys.
+Use `https,durable-revocation` only when selected. The package template `config/reference-bff/durable-revocation.properties.example` shows the external settings for a separate PostgreSQL database, a 32-byte Base64 AES key and a key ID. The source sample migrates its own V1–V4 schema, never the SSO identity DB; a package uses the migrations embedded in that version's JAR. Generate and store AES material privately; do not reuse signing or TLS keys.
 
 Committed encrypted tasks recover across worker restart, leases and retries. Eight failed attempts become dead; completed receipts default30days/batch100/hour. Pending/dead/leased work is never auto-purged. Pre-submit crash uncertainty remains consumer-owned; accepted task is not remote acknowledgement or persistent login.
 

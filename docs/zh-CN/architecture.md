@@ -33,7 +33,7 @@ SSO管人类身份和凭据，消费方管成员、角色、业务权限和Minec
 
 ## 持久化
 
-数据库结构以 Flyway 迁移为准。C2.3 源码的 OP 迁移为 **V1–V20**：V1–V16 包含身份、框架 `oauth2_*` 表、JDBC 会话、安全状态及审计/投递队列；V17–V20 增加 C2 参与、正式撤销流状态、退出提示证据及可配置的参与保留期限。参考 BFF 的可选 JDBC profile 在独立数据库的 `reference_revocation` 中使用自己的 **V1–V4**。Starter 不拥有数据库结构。使用已解压的发行包时，以该版本内嵌迁移为准，不套用源码范围。
+数据库结构以 Flyway 迁移为准。当前源码的 OP 迁移为 **V1–V20**：V1–V16 包含身份、框架 `oauth2_*` 表、JDBC 会话、安全状态及审计/投递队列；V17–V20 增加 C2 参与、正式撤销流状态、退出提示证据及可配置的参与保留期限。参考 BFF 的可选 JDBC profile 在独立数据库的 `reference_revocation` 中使用自己的 **V1–V4**。Starter 不拥有数据库结构。使用已解压的发行包时，以该版本内嵌迁移为准，不套用源码范围。
 
 runtime无DDL权限，离线migrator拥有对象；runtime可读、不可写Flyway历史。授权框架需要的Token可能以可用值持久化，因此DB和backup按敏感存储保护；密码、恢复码、client secret使用摘要。
 

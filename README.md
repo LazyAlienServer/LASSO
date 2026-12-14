@@ -15,7 +15,7 @@ LAS SSO 是基于 Java 21、Spring Boot 和 PostgreSQL 的统一登录服务。�
 
 ## 选对版本与制品
 
-- **从当前源码试用：** Server、Starter 和参考 BFF 使用 `0.1.0-c2.3`。这是本地 C2 集成坐标，不是托管发行，也不属于打包工具接受的版本类型。见[本地开发与管理员初始化](las-sso-server/README.md)、[源码 Starter 发布](docs/zh-CN/integration.md#从源码构建-c23)和[参考 BFF 源码构建](docs/zh-CN/reference-bff.md#从源码运行或构建)。Starter 默认 `legacy`，C2 需按客户端登记后显式启用。
+- **从当前源码试用：** Server、Starter 和参考 BFF 使用候选坐标 `0.1.0-rc.3`。源码版本号不代表已发布或已验收。见[本地开发与管理员初始化](las-sso-server/README.md)、[源码 Starter 发布](docs/zh-CN/integration.md#从源码构建)和[参考 BFF 源码构建](docs/zh-CN/reference-bff.md#从源码运行或构建)。Starter 默认 `legacy`，C2 需按客户端登记后显式启用。
 - **安装已发布的包：** 从 [托管发行候选 `0.1.0-rc.2`](https://github.com/LazyAlienServer/LASSO/releases/tag/v0.1.0-rc.2) 下载附件，按解压包内 README、手册和清单核对制品。RC2 的制品、构建和验收只覆盖该候选，不能用于证明当前源码或生产部署已验收。
 
 ## 开发与资料

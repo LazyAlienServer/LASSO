@@ -15,7 +15,7 @@ LAS SSO is a Java 21, Spring Boot and PostgreSQL identity service. It owns accou
 
 ## Choose your version and artifacts
 
-- **Try this source checkout:** Server, Starter and reference BFF use `0.1.0-c2.3`. It is a local C2 integration coordinate, not a hosted release or a version accepted by the package tool. See [local development and administrator bootstrap](las-sso-server/README.md), [publish the Starter from source](docs/en/integration.md#source-checkout-c23) and [build the reference BFF from source](docs/en/reference-bff.md#run-or-build-from-source). The Starter defaults to `legacy`; C2 requires explicit client enrollment and opt-in.
+- **Try this source checkout:** Server, Starter and reference BFF use the candidate coordinate `0.1.0-rc.3`. This version in source is not evidence of publication or acceptance. See [local development and administrator bootstrap](las-sso-server/README.md), [publish the Starter from source](docs/en/integration.md#build-from-source) and [build the reference BFF from source](docs/en/reference-bff.md#run-or-build-from-source). The Starter defaults to `legacy`; C2 requires explicit client enrollment and opt-in.
 - **Install a published package:** Download the assets for the [hosted `0.1.0-rc.2` release candidate](https://github.com/LazyAlienServer/LASSO/releases/tag/v0.1.0-rc.2). Use its extracted README, handbook and manifest to identify the exact artifacts. Its binaries, build and acceptance evidence apply to that candidate, not this checkout or a production deployment.
 
 ## Development and records

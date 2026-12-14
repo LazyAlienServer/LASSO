@@ -33,7 +33,7 @@ SSO owns human identity and credentials. Consumers own membership, roles, busine
 
 ## Persistence
 
-Flyway migrations are the schema source of truth. The C2.3 source includes OP migrations **V1–V20**: V1–V16 cover identity, framework `oauth2_*` tables, JDBC sessions, security state and audit/outbox; V17–V20 add C2 participation, formal stream state, logout-hint evidence and configurable participation coverage. The reference BFF's optional JDBC profile has its own **V1–V4** in `reference_revocation`, in a separate database. The Starter owns no schema. For an extracted release, use the selected version's embedded migrations, not the source checkout's ranges.
+Flyway migrations are the schema source of truth. This source checkout includes OP migrations **V1–V20**: V1–V16 cover identity, framework `oauth2_*` tables, JDBC sessions, security state and audit/outbox; V17–V20 add C2 participation, formal stream state, logout-hint evidence and configurable participation coverage. The reference BFF's optional JDBC profile has its own **V1–V4** in `reference_revocation`, in a separate database. The Starter owns no schema. For an extracted release, use the selected version's embedded migrations, not the source checkout's ranges.
 
 Runtime uses a non-DDL role. Offline migration owns application objects; runtime may read but not write Flyway history. Tokens needed by the authorization framework can be stored in usable form, so database access and backups are sensitive. Passwords, codes and client secrets use digests.
 

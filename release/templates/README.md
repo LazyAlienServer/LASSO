@@ -21,4 +21,6 @@ Default deployment: SSO/PostgreSQL containers and one external host Nginx, loopb
 | config/, deploy/, scripts/ | External-input templates and operator tools |
 | provenance/, database/, source/ | Hashes, build/scan identity, embedded migrations and clean source |
 
+SDK only / 仅需 SDK: Verify the SHA-256 of the companion `las-sso-sdk-{{VERSION}}.zip` before extracting its Maven repository. 解压前按发行提供的 SHA-256 校验；该 ZIP 与完整包使用同一 Starter 制品。
+
 Use this package's source/manifest/evidence, not moving main. Software delivery does not approve public deployment. No real secrets/keys/backups are included. 生产域名/HTTPS/保管/通知/恢复/容量另行验收；当前范围见ROADMAP.md。
