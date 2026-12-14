@@ -13,6 +13,26 @@ from pathlib import Path
 from package_release import ROOT, artifacts, execute, load_evidence, now, sha, write_json
 
 
+# RC1 review (release/verification/0.1.0-rc.1.json): a synthetic MockEnvironment path.
+# Retain the original finding. No current file, rule or Git commit is excluded from scanning.
+REVIEWED_HISTORY = {
+    "f5048d20c578c0c5fa2c4a8b46bd1982ea503338:las-sso-server/src/test/java/org/las/sso/config/"
+    "ProductionConfigurationGateTest.java:generic-api-key:206": "RC1 synthetic keystore path in a configuration test",
+}
+
+
+def review_history(rows, status):
+    if (status == 10) != bool(rows):
+        raise ValueError("Gitleaks history result does not match its report")
+    reviews = []
+    for row in rows:
+        fingerprint = row["Fingerprint"]
+        if fingerprint not in REVIEWED_HISTORY:
+            raise ValueError("Unreviewed Gitleaks history finding; inspect the private report")
+        reviews.append({"fingerprint": fingerprint, "review": REVIEWED_HISTORY[fingerprint]})
+    return reviews
+
+
 def metadata(report):
     return {"reportSha256": sha(report), "reportBytes": report.stat().st_size}
 
@@ -117,9 +137,15 @@ def main():
     for label, mode, target, extra in (("source", "dir", scan / "source", []), ("artifacts", "dir", scan / "artifacts", ["--max-archive-depth", "2"]), ("history", "git", ROOT, ["--log-opts=--all"])):
         report = scan / f"gitleaks-{label}.json"
         command = [str(args.gitleaks), mode, str(target), "--redact=100", "--no-banner", "--report-format", "json", "--report-path", str(report), *extra]
-        result = execute(command, scan, scan / f"gitleaks-{label}.log")
+        # A distinct findings code keeps command failures fatal even for reviewed history.
+        history = label == "history"
+        if history:
+            command.extend(["--exit-code", "10"])
+        result = execute(command, scan, scan / f"gitleaks-{label}.log", accepted_codes=(0, 10) if history else (0,))
         rows = json.loads(report.read_text(encoding="utf-8"))
         leaks[label] = {**result, **metadata(report), "findings": len(rows)}
+        if history:
+            leaks[label]["reviews"] = review_history(rows, result["exitCode"])
         print(f"Gitleaks {label}: redactedFindings={len(rows)}")
     summary["gitleaks"] = {"version": version, "coverage": leaks}
     summary["endedAt"] = now()

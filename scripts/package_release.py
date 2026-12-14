@@ -40,11 +40,11 @@ def source():
     return {"commit": git("rev-parse", "HEAD"), "tree": git("rev-parse", "HEAD^{tree}"), "dirty": False}
 
 
-def execute(command, cwd, log, timeout=1200):
+def execute(command, cwd, log, timeout=1200, *, accepted_codes=(0,)):
     started = now()
     with log.open("wb") as output:
         result = subprocess.run(command, cwd=cwd, stdout=output, stderr=subprocess.STDOUT, timeout=timeout)
-    if result.returncode:
+    if result.returncode not in accepted_codes:
         raise ValueError(f"Command failed ({result.returncode}); inspect private build log: {log.name}")
     return {"startedAt": started, "endedAt": now(), "exitCode": result.returncode, "logSha256": sha(log)}
 

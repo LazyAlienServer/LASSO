@@ -12,7 +12,7 @@ At the extracted package root, with Python3.10+, Docker/Compose and Java21 keyto
 python3 scripts/verify-package.py
 ```
 
-Build the exact application from the packaged manifest (images are not in the ZIP):
+Build the exact application from the packaged manifest (images are not in the ZIP). The pinned JRE base needs access to signed Ubuntu Noble updates during the build. The image requires glibc ≥ `2.39-0ubuntu8.13`. Updates can change the resulting image: scan it and deploy by its verified image ID, not by a tag or a previous scan.
 
 ```sh
 set -euo pipefail

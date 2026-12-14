@@ -13,6 +13,8 @@ python release/<new-version>/scripts/verify-package.py
 
 Versions: MAJOR.MINOR.PATCH, -rc.N, -dev.YYYYMMDD.N; positive sequences/valid dates. Changed inputs need a new ID. Outputs are ignored and never overwritten.
 
+The Gitleaks history scan uses exit 10 for findings, records the count, exit code and reviewed fingerprint in the summary, and stops on any unknown finding. Only the exact [RC1 synthetic test path](verification/0.1.0-rc.1.json) is reviewed. Tool errors and current source or binary findings remain fatal. 历史扫描保留命中和审查结果；工具错误、未知历史命中及当前源码或制品命中均阻断打包流程。
+
 Packaging writes `release/<new-version>/`, `release/las-sso-<new-version>.zip` and `release/las-sso-sdk-<new-version>.zip`. The SDK-only ZIP has the exact verified Starter JAR, POM, Gradle `.module` and checksums from the full package's Maven version directory, under `<new-version>/sdk/maven/`. Publish the SHA-256 of both ZIPs; resolve the SDK in an isolated consumer using both Gradle metadata and POM-only resolution before distribution.
 
 打包同时输出 `release/<新版本>/`、`release/las-sso-<新版本>.zip` 和 `release/las-sso-sdk-<新版本>.zip`。SDK ZIP 内 `<新版本>/sdk/maven/` 包含与完整包一致的已核验 Starter JAR、POM、Gradle `.module` 及校验文件。发行时提供两个 ZIP 的 SHA-256，并先在隔离消费工程中分别通过 Gradle 元数据和仅 POM 解析验证 SDK。

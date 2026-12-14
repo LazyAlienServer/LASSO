@@ -12,7 +12,7 @@
 python3 scripts/verify-package.py
 ```
 
-按发行清单核对 JAR 后构建镜像；ZIP 不含镜像：
+按发行清单核对 JAR 后构建镜像；ZIP 不含镜像。固定的 JRE 基础镜像在构建时须访问 Ubuntu Noble 签名更新源，glibc 最低版本为 `2.39-0ubuntu8.13`。更新会改变最终镜像，请复扫并使用本次验证的镜像 ID，不能只看标签或沿用旧报告：
 
 ```sh
 set -euo pipefail

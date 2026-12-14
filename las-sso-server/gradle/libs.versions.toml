@@ -36,7 +36,7 @@ postgresql = { module = "org.postgresql:postgresql" }
 bouncycastle-provider = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 altcha = { module = "org.altcha:altcha", version.ref = "altcha" }
 altcha-widget = { module = "org.webjars.npm:altcha", version.ref = "altcha-widget" }
-json = { module = "org.json:json", version = "20240303" }
+json = { module = "org.json:json", version = "20260719" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }

@@ -1,5 +1,10 @@
 # Use Noble, not the default Resolute image that includes Pebble. Keep curl for Compose readiness.
 FROM eclipse-temurin:21-jre-noble@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443
+# The pinned base predates Ubuntu's glibc fix. Require signed updates before adding the JAR.
+RUN apt-get -o APT::Update::Error-Mode=any update \
+    && DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends upgrade \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libc6)" ge 2.39-0ubuntu8.13 \
+    && rm -rf /var/lib/apt/lists/*
 ARG SERVER_JAR
 ARG SERVER_SHA256
 ARG RELEASE_VERSION

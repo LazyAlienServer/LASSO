@@ -5,8 +5,11 @@
 - Set the Server, Starter and reference BFF candidate to `0.1.0-rc.3`, carrying forward the opt-in C2 changes below. Legacy remains the default.
 - Use the digest-pinned Temurin 21 JRE on Ubuntu Noble instead of the Resolute variant that inherited Pebble. The SSO entrypoint and Curl readiness probe are unchanged; verify and scan the new image separately.
 - Package a standalone Starter SDK ZIP from the same Maven publication as the full delivery. CI actions now run on Node.js 24; database and package checks are unchanged.
+- Update the server JSON-java runtime to `20260719` and require a patched Noble glibc in the application image. The release scan records the previously reviewed RC1 test fixture without suppressing history.
 
 Server、Starter 和参考 BFF 更新到候选版 `0.1.0-rc.3`，保留默认 `legacy`。镜像切换到固定摘要的 Temurin 21／Ubuntu Noble，不再继承 Resolute 的 Pebble；原入口及就绪探针不变，新镜像需独立复扫和验收。发行包另生成同源 Starter SDK ZIP；CI actions 升级到 Node.js 24，保留数据库及打包检查。
+
+服务端 JSON-java 更新到 `20260719`；应用镜像要求已修复的 Noble glibc。发行扫描保留 RC1 已审查的测试夹具命中，不排除历史记录。
 
 ## 0.1.0-c2.3 — local integration
 
